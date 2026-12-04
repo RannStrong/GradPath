@@ -39,7 +39,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 
 - [x] 4.1 Migrasi: tambahkan kolom `kuota` dan `terisi` pada dosen, constraint `CHECK (terisi <= kuota)` (MySQL 8). *Terverifikasi: update `terisi = 6` saat `kuota = 5` ditolak `ERROR 3819`.*
 - [x] 4.2 Tambahkan constraint unik agar satu mahasiswa tidak punya lebih dari satu pengajuan aktif. *Terverifikasi: insert pengajuan aktif kedua ditolak `ERROR 1062`; pembimbing aktif juga unik per mahasiswa.*
-- [ ] 4.3 Implementasi alokasi dalam satu transaksi: kunci baris dosen, cek kuota, tambah `terisi`, simpan pengajuan.
+- [x] 4.3 Implementasi alokasi dalam satu transaksi: kunci baris dosen, cek kuota, tambah `terisi`, simpan pengajuan. *`PengajuanService::setujui` dalam `DB::transaction`, kunci dosen -> pengajuan, update atomik `terisi = terisi + 1 WHERE id = ? AND terisi < kuota`, rollback jika 0 baris. 7 feature test fungsional lulus (35 assertion). Retry deadlock 1213 belum diuji; konkurensi belum dinyatakan selesai.*
 - [ ] 4.4 Endpoint REST API (JSON): daftar dosen beserta sisa kuota, ajukan bimbingan, setujui/tolak, lihat status.
 - [ ] 4.5 Penanganan error yang jelas: kuota penuh (HTTP 409), data tidak valid (422), tidak berwenang (403).
 - [ ] 4.6 Autentikasi dan otorisasi per peran.

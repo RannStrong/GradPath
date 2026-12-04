@@ -422,6 +422,60 @@ Hasil:
 - Tidak ada kode program yang ditulis pada tugas ini.
 
 ============================================================
+[12] 2026-12-05 - Implementasi service persetujuan (TASKS 4.3)
+============================================================
+
+Tujuan:
+Mengimplementasikan satu service persetujuan pengajuan yang berjalan dalam satu
+transaksi database sesuai RULES.md, tanpa controller/route dan tanpa menulis uji
+konkurensi.
+
+Prompt:
+"""
+Implementasikan TASKS 4.3: service persetujuan pengajuan. Baca REQUIREMENTS.md,
+ARCHITECTURE.md, dan RULES.md dulu, lalu ikuti persis.
+
+Cakupan:
+- Satu service (misalnya PengajuanService::setujui) yang berjalan dalam
+DB::transaction dengan percobaan ulang khusus deadlock 1213.
+- Urutan: baca pengajuan tanpa kunci untuk dosen_id, kunci dosen (lockForUpdate),
+kunci pengajuan lalu periksa ulang statusnya (bukan diajukan berarti
+SUDAH_DIPUTUSKAN 409), update atomik terisi = terisi + 1 WHERE id = ? AND
+terisi < kuota, periksa jumlah baris (0 berarti KUOTA_PENUH 409 dan rollback),
+ubah status menjadi disetujui, lalu buat pembimbing aktif.
+- Otorisasi: hanya dosen tujuan atau Kaprodi yang boleh menyetujui; selain itu
+ditolak.
+- Feature test fungsional biasa (berurutan, bukan konkurensi): persetujuan
+sukses menambah terisi dan membuat pembimbing, kuota penuh ditolak, keputusan
+kedua ditolak, pihak tidak berwenang ditolak, dan rollback penuh jika pembuatan
+pembimbing gagal.
+
+Batasan: jangan membuat controller atau route. Jangan menulis uji konkurensi.
+Jangan menghitung kuota dari SELECT biasa. Jangan menyatakan masalah konkurensi
+selesai. Setelah selesai, tampilkan isi service dan daftar file yang berubah.
+"""
+
+Hasil:
+- File baru: app/Services/PengajuanService.php, app/Exceptions/PengajuanException.php,
+  tests/Feature/PengajuanServiceSetujuiTest.php.
+- PengajuanService::setujui membaca pengajuan tanpa kunci hanya untuk dosen_id
+  dan otorisasi awal, lalu di dalam DB::transaction: kunci dosen (lockForUpdate),
+  kunci pengajuan, periksa ulang otorisasi dan status, update atomik
+  terisi = terisi + 1 WHERE id = ? AND terisi < kuota, lalu periksa jumlah baris.
+- 0 baris terpengaruh -> KUOTA_PENUH 409 dan transaksi rollback.
+- Status bukan diajukan -> SUDAH_DIPUTUSKAN 409.
+- Hanya dosen tujuan atau Kaprodi yang boleh menyetujui; aktor lain -> FORBIDDEN 403.
+- Retry hanya untuk deadlock MySQL 1213 (maksimal 3 percobaan); lock timeout 1205
+  dipetakan ke KONFLIK_SEMENTARA 409; konflik bisnis tidak diulang.
+- Pelanggaran unik pembimbing (1062) dipetakan ke KONFLIK_PEMBIMBING 409;
+  pelanggaran CHECK kuota (3819) dipetakan ke KUOTA_PENUH 409.
+- 7 feature test fungsional lulus (35 assertion); seluruh suite 9 passed (37
+  assertion) di database gradpath_test.
+- Tidak ada controller atau route yang dibuat. Tidak ada uji konkurensi ditulis.
+- Retry deadlock dan lock timeout belum diuji dengan proses paralel; masalah
+  konkurensi tetap belum dinyatakan selesai.
+
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 

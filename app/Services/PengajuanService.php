@@ -1,0 +1,214 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\StatusPengajuan;
+use App\Exceptions\PengajuanException;
+use App\Models\Dosen;
+use App\Models\Pembimbing;
+use App\Models\Pengajuan;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+class PengajuanService
+{
+    private const MAKS_PERCOBAAN = 3;
+
+    /**
+     * Setujui pengajuan dalam satu transaksi.
+     *
+     * Urutan kunci: dosen -> pengajuan -> pembimbing.
+     * Retry hanya untuk deadlock MySQL 1213; konflik bisnis tidak diulang.
+     */
+    public function setujui(int $pengajuanId, User $aktor): Pengajuan
+    {
+        // Pembacaan tanpa kunci hanya untuk 404 dan otorisasi awal.
+        $awal = Pengajuan::query()
+            ->select(['id', 'dosen_id'])
+            ->find($pengajuanId);
+
+        if ($awal === null) {
+            throw PengajuanException::tidakDitemukan();
+        }
+
+        $this->pastikanBerwenang($awal, $aktor);
+
+        $percobaan = 0;
+
+        while (true) {
+            $percobaan++;
+
+            try {
+                return DB::transaction(
+                    fn (): Pengajuan => $this->prosesPersetujuan($pengajuanId, $aktor),
+                    1,
+                );
+            } catch (Throwable $e) {
+                if ($this->adalahDeadlock($e)) {
+                    if ($percobaan >= self::MAKS_PERCOBAAN) {
+                        throw PengajuanException::konflikSementara($e);
+                    }
+
+                    usleep(random_int(20_000, 50_000));
+
+                    continue;
+                }
+
+                if ($this->adalahLockTimeout($e)) {
+                    throw PengajuanException::konflikSementara($e);
+                }
+
+                throw $e;
+            }
+        }
+    }
+
+    private function prosesPersetujuan(int $pengajuanId, User $aktor): Pengajuan
+    {
+        // Pembacaan tanpa kunci hanya untuk memperoleh dosen_id.
+        $petunjuk = Pengajuan::query()
+            ->select(['id', 'dosen_id'])
+            ->findOrFail($pengajuanId);
+
+        // Kunci 1: dosen.
+        $dosen = Dosen::query()
+            ->select('id')
+            ->whereKey($petunjuk->dosen_id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Kunci 2: pengajuan.
+        $pengajuan = Pengajuan::query()
+            ->whereKey($pengajuanId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ((int) $pengajuan->dosen_id !== (int) $dosen->id) {
+            throw PengajuanException::dataTidakKonsisten();
+        }
+
+        // Periksa ulang otorisasi setelah baris pengajuan dikunci.
+        $this->pastikanBerwenang($pengajuan, $aktor);
+
+        if ($pengajuan->status !== StatusPengajuan::Diajukan) {
+            throw PengajuanException::sudahDiputuskan();
+        }
+
+        try {
+            // Update atomik: 0 baris berarti kuota penuh.
+            $terpengaruh = DB::table('dosens')
+                ->where('id', $dosen->id)
+                ->whereColumn('terisi', '<', 'kuota')
+                ->increment('terisi');
+        } catch (QueryException $e) {
+            if ($this->adalahCheckKuota($e)) {
+                throw PengajuanException::kuotaPenuh($e);
+            }
+
+            throw $e;
+        }
+
+        if ($terpengaruh !== 1) {
+            throw PengajuanException::kuotaPenuh();
+        }
+
+        $pengajuan->forceFill([
+            'status' => StatusPengajuan::Disetujui,
+            'alasan_penolakan' => null,
+            'diputuskan_oleh' => $aktor->id,
+            'diputuskan_pada' => now(),
+        ])->save();
+
+        try {
+            Pembimbing::query()->create([
+                'mahasiswa_id' => $pengajuan->mahasiswa_id,
+                'dosen_id' => $pengajuan->dosen_id,
+                'pengajuan_id' => $pengajuan->id,
+                'aktif' => true,
+                'mulai_pada' => now(),
+                'selesai_pada' => null,
+            ]);
+        } catch (QueryException $e) {
+            if ($this->adalahDuplikat($e)) {
+                throw PengajuanException::konflikPembimbing($e);
+            }
+
+            throw $e;
+        }
+
+        return $pengajuan->refresh();
+    }
+
+    private function pastikanBerwenang(Pengajuan $pengajuan, User $aktor): void
+    {
+        if ($aktor->isKaprodi()) {
+            return;
+        }
+
+        if (! $aktor->isDosen()
+            || $aktor->dosen === null
+            || (int) $aktor->dosen->id !== (int) $pengajuan->dosen_id) {
+            throw PengajuanException::tidakBerwenang();
+        }
+    }
+
+    private function adalahDeadlock(Throwable $e): bool
+    {
+        foreach ($this->rantaiException($e) as $saatIni) {
+            if ($saatIni instanceof QueryException
+                && (($saatIni->errorInfo[0] ?? null) === '40001'
+                    || (int) ($saatIni->errorInfo[1] ?? 0) === 1213)) {
+                return true;
+            }
+
+            if (str_contains($saatIni->getMessage(), 'Deadlock found when trying to get lock')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function adalahLockTimeout(Throwable $e): bool
+    {
+        foreach ($this->rantaiException($e) as $saatIni) {
+            if ($saatIni instanceof QueryException
+                && (int) ($saatIni->errorInfo[1] ?? 0) === 1205) {
+                return true;
+            }
+
+            if (str_contains($saatIni->getMessage(), 'Lock wait timeout exceeded')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function adalahCheckKuota(QueryException $e): bool
+    {
+        return (int) ($e->errorInfo[1] ?? 0) === 3819;
+    }
+
+    private function adalahDuplikat(QueryException $e): bool
+    {
+        return (int) ($e->errorInfo[1] ?? 0) === 1062;
+    }
+
+    /**
+     * @return array<int, Throwable>
+     */
+    private function rantaiException(Throwable $e): array
+    {
+        $rantai = [];
+
+        while ($e !== null) {
+            $rantai[] = $e;
+            $e = $e->getPrevious();
+        }
+
+        return $rantai;
+    }
+}
