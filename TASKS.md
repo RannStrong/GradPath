@@ -20,7 +20,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 - [x] 1.1 Buat `prompt.txt` di root repo (format: tanggal, tujuan, prompt, hasil).
 - [x] 1.2 Tentukan aktor: Mahasiswa, Dosen, Kaprodi.
 - [x] 1.3 Tentukan aturan bisnis: kuota maksimal 5 per dosen, satu mahasiswa hanya satu pembimbing aktif, status pengajuan (diajukan, disetujui, ditolak).
-- [ ] 1.4 Tulis `REQUIREMENTS.md` (fitur, aturan bisnis, skenario normal dan skenario ekstrem). *Belum dibuat.*
+- [x] 1.4 Tulis `REQUIREMENTS.md` (fitur, aturan bisnis, skenario normal dan skenario ekstrem). *Selesai: mencakup aktor/hak akses, fitur, aturan bisnis, siklus status, skenario normal, skenario ekstrem, serta keputusan penyetuju dan pembatalan.*
 
 ## Tahap 2 — Perancangan (Hari 1–2)
 

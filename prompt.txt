@@ -279,6 +279,44 @@ Hasil:
   dan Composer yang regenerable dibersihkan agar proses bisa berjalan.
 
 ============================================================
+[9] 2026-12-05 - Tulis REQUIREMENTS.md
+============================================================
+
+Tujuan:
+Menyusun dokumen kebutuhan GradPath berdasarkan TASKS, README, migrasi, dan
+model yang sudah ada, tanpa menulis kode dan tanpa mengklaim konkurensi selesai.
+
+Prompt:
+"""
+Tulis REQUIREMENTS.md di root repo. Baca TASKS.md, README.md, migrasi, dan
+model yang sudah ada dulu. Isi: aktor dan hak akses, fitur, aturan bisnis,
+siklus status pengajuan (diajukan, disetujui, ditolak, dibatalkan), serta
+skenario normal dan skenario ekstrem (kuota tinggal 1 dengan 3 permintaan
+bersamaan). Keputusan: terisi bertambah saat pengajuan disetujui; satu
+mahasiswa hanya satu pengajuan aktif; [isi keputusanmu soal penyetuju dan
+pembatalan]. Jangan menulis kode. Jangan menyatakan masalah konkurensi sudah
+selesai.
+"""
+
+Hasil:
+- REQUIREMENTS.md dibuat di root repo.
+- Keputusan penyetuju: dosen tujuan adalah penyetuju utama; Kaprodi dapat
+  menyetujui/menolak pengajuan mana pun sebagai override; satu keputusan final
+  per pengajuan; dosen lain dan mahasiswa tidak boleh memutuskan.
+- Keputusan pembatalan: mahasiswa hanya boleh membatalkan pengajuan diajukan
+  miliknya; Kaprodi boleh membatalkan pengajuan disetujui dengan konsekuensi
+  terisi berkurang 1 dan pembimbing dinonaktifkan; dosen tidak boleh
+  membatalkan pengajuan yang sudah disetujui.
+- Kuota hanya bertambah saat pengajuan disetujui; pengajuan yang masih
+  diajukan tidak memesan kuota.
+- Skenario ekstrem E-01 (sisa 1 slot, 3 permintaan bersamaan) ditulis sebagai
+  target yang belum diimplementasikan dan belum diuji.
+- Catatan gap skema: belum ada kolom khusus alasan pembatalan dan belum ada
+  tabel riwayat perubahan kuota.
+- TASKS 1.4 ditandai selesai; 2.1-2.4 tetap belum dicentang.
+- Tidak ada kode program yang ditulis pada tugas ini.
+
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 
