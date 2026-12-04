@@ -1,0 +1,301 @@
+============================================================
+PROMPT LOG - GradPath
+Sistem Kuota & Bimbingan Tugas Akhir (Tema 5, Final Project Vibe Coding)
+Laporan UAS
+============================================================
+
+Format: Tanggal | Tujuan | Prompt | Hasil
+Catatan: password, APP_KEY, dan isi .env tidak dimasukkan ke log ini.
+
+============================================================
+[1] 2026-12-04 - Hubungkan proyek lokal ke repo GitHub
+============================================================
+
+Tujuan:
+Menghubungkan folder proyek lokal ke repository GitHub yang baru.
+
+Prompt:
+"""
+git remote -v
+git remote set-url origin https://github.com/RannStrong/GradPath.git
+git push -u origin main
+hubungkan proyek lokal ke repo baru
+"""
+
+Hasil:
+- Folder C:\laragon\www\GradPath diinisialisasi sebagai repo Git dengan branch main.
+- Remote origin diarahkan ke https://github.com/RannStrong/GradPath.git.
+- Commit awal 43d0c3f berhasil di-push ke origin/main.
+- Repo GitHub sebelumnya kosong; setelah push, branch main menjadi branch utama.
+
+============================================================
+[2] 2026-12-04 - Bangun GradPath dari nol
+============================================================
+
+Tujuan:
+Membuat proyek GradPath dari nol sesuai spesifikasi Tema 5, tetapi hanya
+scaffold dan migrasi. Masalah konkurensi tidak boleh diklaim selesai.
+
+Prompt:
+"""
+Stack: Laravel 10 (PHP + MySQL)
+
+GradPath adalah sistem kuota & bimbingan tugas akhir (Tema 5, Final Project
+Vibe Coding).
+
+Aktor: Mahasiswa, Dosen, Kaprodi.
+
+Fitur inti:
+- Mahasiswa mengajukan judul/proposal dan memilih dosen pembimbing.
+- Dosen/Kaprodi menyetujui atau menolak pengajuan.
+- Satu mahasiswa hanya boleh punya satu pembimbing aktif.
+
+MASALAH UTAMA (30% Hard Problem, area penilaian utama):
+Kuota maksimal Dosen A adalah 5 mahasiswa. Saat Dosen A sudah punya 4
+mahasiswa, 3 mahasiswa baru mendaftar ke Dosen A pada waktu bersamaan. Sistem
+harus memblokir persetujuan ke-6 secara mutlak, terlepas dari delay antarmuka
+atau kecepatan klik.
+
+Kriteria lulus:
+- Dari 3 request bersamaan, tepat 1 berhasil dan 2 ditolak dengan pesan error
+  jelas (HTTP 409).
+- Jumlah terisi tidak pernah melebihi kuota.
+- Jika proses gagal di tengah, seluruh transaksi di-rollback.
+- Server tidak macet saat penolakan terjadi.
+
+Aturan teknis:
+- Validasi final wajib di server dan database, bukan hanya di klien.
+- Gunakan satu transaksi dengan update atomik bersyarat atau penguncian baris
+  (SELECT ... FOR UPDATE).
+- Tambahkan constraint database sebagai jaring pengaman (terisi <= kuota) dan
+  constraint unik agar satu mahasiswa tidak punya lebih dari satu pengajuan
+  aktif.
+
+Arsitektur 3-tier: klien, REST API JSON (MVC), database relasional.
+
+Untuk sekarang kerjakan hanya scaffold dan migrasi (Tahap 1-2 di TASKS.md),
+tetapi rancang skema agar mendukung aturan di atas (kolom kuota dan terisi,
+constraint). Jangan mengerjakan fitur lain dulu, dan jangan menyatakan masalah
+utama selesai sebelum ada uji konkurensi.
+"""
+
+Hasil:
+- Scaffold Laravel 10.50.5 di PHP 8.1.10 + MySQL 8.
+- Database lokal gradpath dan gradpath_test dibuat.
+- Migrasi users, dosens, pengajuans, pembimbings.
+- dosens memiliki kuota (default 5), terisi, dan CHECK (terisi <= kuota).
+- pengajuans memiliki generated column mahasiswa_aktif_id + UNIQUE, sehingga
+  satu mahasiswa hanya boleh punya satu pengajuan aktif (diajukan/disetujui).
+- pembimbings memiliki generated column mahasiswa_aktif_id + UNIQUE, sehingga
+  satu mahasiswa hanya boleh punya satu pembimbing aktif.
+- Model Eloquent, factory, dan seeder akun demo dibuat.
+- phpunit.xml diarahkan ke MySQL gradpath_test karena constraint yang diuji
+  adalah fitur MySQL.
+- php artisan test: 2 passed.
+- Uji constraint manual: CHECK menolak terisi=6 (error 3819), unique pengajuan
+  dan unique pembimbing menolak duplikat (error 1062).
+- Masalah konkurensi BELUM diselesaikan dan belum diuji. Belum ada endpoint
+  persetujuan maupun uji 3 request bersamaan.
+
+============================================================
+[3] 2026-12-04 - Pahami TASKS GradPath dan buat prompt.txt
+============================================================
+
+Tujuan:
+Memahami TASKS GradPath yang baru ditambahkan dan mencatat prompt pengerjaan
+untuk laporan UAS.
+
+Prompt:
+"""
+coba kamu pahami TASKS GradPath yg baru saya tambahkan. ini adalah tahapan
+pengerjaan web GradPath, dan saya ingin anda mencatat prompt pengerjaan saya di
+file prompt.txt untuk menjadi laporan UAS saya
+"""
+
+Hasil:
+- TASKS GradPath.md dibaca dan dibandingkan dengan kondisi repo.
+- Keputusan: TASKS GradPath.md dijadikan TASKS.md utama; TASKS.md lama
+  diarsipkan melalui riwayat Git.
+- Format prompt.txt disepakati: tanggal, tujuan, prompt, hasil.
+- Status pengajuan disepakati disamakan menjadi diajukan (sebelumnya menunggu).
+- Branch kerja feat/tahap-1-3-dokumentasi dibuat agar perubahan tidak langsung
+  ke main.
+
+============================================================
+[4] 2026-12-04 - Koreksi rencana sebelum eksekusi
+============================================================
+
+Tujuan:
+Memastikan rencana tidak mengklaim hal yang belum dibuktikan dan aman terhadap
+database.
+
+Prompt:
+"""
+Sebelum menjalankan: (1) tulis bagian race condition sebagai "risiko desain",
+bukan temuan audit; (2) jangan centang 2.2 dan 2.4 sampai ERD ada di
+ARCHITECTURE.md dan strategi kuota tertulis di RULES.md; (3) setelah mengganti
+status ke "diajukan", periksa ekspresi generated column pada constraint unik
+pengajuan aktif dan buktikan dengan insert duplikat yang harus ditolak; (4)
+konfirmasi migrate:fresh hanya mengenai database lokal GradPath.
+"""
+
+Hasil:
+- Bagian race condition ditulis sebagai "Risiko Desain (Belum Diverifikasi)",
+  bukan temuan audit, karena repo belum punya kode alokasi untuk diaudit.
+- 2.2 dan 2.4 tetap belum dicentang. Keduanya baru boleh dicentang setelah ERD
+  ada di ARCHITECTURE.md dan strategi kuota tertulis di RULES.md.
+- Ekspresi generated column diverifikasi memakai status diajukan/disetujui;
+  insert duplikat pengajuan aktif diuji dan ditolak dengan error 1062.
+- Cakupan migrate:fresh dikonfirmasi: koneksi 127.0.0.1:3306 database gradpath,
+  tanpa config cache. Database kuota_bimbingan, kuota_bimbingan_test,
+  uinsi_library, dan gradpath_test tidak disentuh.
+
+============================================================
+[5] 2026-12-04 - Ganti semua "menunggu" menjadi "diajukan"
+(dieksekusi 2026-12-05)
+============================================================
+
+Tujuan:
+Menyamakan istilah status di seluruh proyek, bukan hanya enum di migrasi,
+agar tidak ada error tersembunyi di komponen lain.
+
+Prompt:
+"""
+Cari semua kemunculan "menunggu" di seluruh proyek (migrasi, model, controller,
+view, seeder, tes) dan ganti dengan "diajukan". Tampilkan daftar file yang
+diubah.
+pastikan AI mengganti semua kemunculan menunggu, bukan hanya enum di migrasi.
+Kalau ada yang tertinggal di controller, view, seeder, atau tes, hasilnya error
+yang sulit dilacak.
+"""
+
+Hasil:
+- Pencarian awal menemukan 5 file dengan 10 kemunculan.
+- File yang diubah:
+  1. app/Enums/StatusPengajuan.php
+  2. database/migrations/2026_12_04_000002_create_pengajuans_table.php
+  3. database/factories/PengajuanFactory.php
+  4. README.md
+  5. TASKS.md (diganti dengan TASKS GradPath.md yang sudah memakai diajukan)
+- Tidak ada kemunculan di controller, view, seeder, atau test karena komponen
+  domain tersebut memang belum dibuat.
+- Verifikasi akhir: rg -i "menunggu" tanpa prompt.txt menghasilkan 0 hasil.
+- php -l pada 3 file PHP: tidak ada syntax error.
+- php artisan test: 2 passed.
+
+Catatan keputusan:
+Migrasi awal 2026_12_04_000002_create_pengajuans_table.php diedit langsung
+(bukan menambah migrasi baru) karena tabel pengajuans masih kosong dan belum
+dipakai siapa pun. Tidak ada data produksi yang terpengaruh. Perubahan: enum +
+default status menunggu -> diajukan, dan ekspresi generated column
+mahasiswa_aktif_id ikut disesuaikan menjadi ('diajukan', 'disetujui').
+
+Catatan riwayat:
+Kata "menunggu" sengaja tetap ada di prompt.txt sebagai catatan riwayat rename
+dan keputusan di atas. Kata tersebut tidak dihapus atau disamarkan. Karena itu,
+verifikasi rg mengecualikan prompt.txt.
+
+============================================================
+[6] 2026-12-05 - Catat alasan edit migrasi + minta ringkasan verifikasi
+============================================================
+
+Tujuan:
+Mendokumentasikan keputusan edit migrasi awal dan meminta bukti hasil uji
+unique serta transisi status.
+
+Prompt:
+"""
+Satu catatan terakhir untuk prompt.txt: karena migrasi awal diedit langsung
+(bukan migrasi baru), tulis di log bahwa itu dilakukan karena tabel masih
+kosong dan belum dipakai siapa pun. Itu keputusan yang bisa kamu pertahankan,
+tapi harus tercatat.
+
+Setelah semua verifikasi lulus, kirim ringkasan hasilnya ke saya, terutama
+hasil uji unique dan transisi status. Itu bukti pertama bahwa fondasi
+database-nya benar sebelum masuk ke transaksi alokasi.
+"""
+
+Hasil:
+- Catatan keputusan edit migrasi awal ditambahkan pada entri [5].
+- Verifikasi lengkap dijalankan pada database lokal gradpath setelah
+  migrate:fresh --seed.
+- Hasil: 14 pemeriksaan lulus, 0 gagal. Rincian ada di bagian
+  "Verifikasi Database" di bawah.
+
+============================================================
+[7] 2026-12-05 - Pengecualian prompt.txt pada verifikasi rg
+============================================================
+
+Tujuan:
+Memastikan verifikasi tidak menghapus bukti riwayat rename.
+
+Prompt:
+"""
+Untuk verifikasi rg "menunggu", kecualikan prompt.txt karena memuat catatan
+riwayat rename. Jangan menghapus atau menyamarkan catatan itu supaya hasilnya 0.
+"""
+
+Hasil:
+- Perintah verifikasi memakai pengecualian prompt.txt.
+- Catatan riwayat tetap utuh; hasil rg untuk kode/dokumentasi lain adalah 0.
+
+============================================================
+RISIKO DESAIN (BELUM DIVERIFIKASI)
+============================================================
+
+Ini bukan temuan audit. Repo dibangun dari nol dan belum memiliki kode alokasi
+yang bisa diaudit. Bagian ini mencatat risiko yang harus ditutup pada tahap
+transaksi alokasi:
+
+1. Pola cek-lalu-simpan tanpa transaksi dapat meloloskan dua persetujuan pada
+   saat yang sama, sehingga jumlah terisi melebihi kuota.
+2. Mitigasi rancangan:
+   - Satu transaksi database per persetujuan.
+   - Conditional update atomik:
+     UPDATE dosens SET terisi = terisi + 1
+     WHERE id = ? AND terisi < kuota;
+     Jika affected rows = 0, rollback dan kembalikan HTTP 409.
+   - Alternatif: SELECT ... FOR UPDATE pada baris dosen sebelum pengecekan.
+   - CHECK (terisi <= kuota) sebagai jaring pengaman database.
+   - UNIQUE index pengajuan aktif dan pembimbing aktif per mahasiswa.
+3. Risiko ini belum diuji dengan request bersamaan. Masalah utama belum boleh
+   dinyatakan selesai sebelum uji konkurensi Tahap 6 lulus.
+
+============================================================
+VERIFIKASI DATABASE (2026-12-05)
+============================================================
+
+Lingkungan:
+- Koneksi: 127.0.0.1:3306, database gradpath.
+- Config cache tidak aktif.
+- migrate:fresh --seed hanya dijalankan pada database gradpath.
+
+DDL pengajuans:
+- status enum('diajukan','disetujui','ditolak','dibatalkan') DEFAULT 'diajukan'
+- mahasiswa_aktif_id = CASE WHEN status IN ('diajukan','disetujui')
+  THEN mahasiswa_id ELSE NULL END, STORED
+- UNIQUE KEY pengajuans_mahasiswa_aktif_unique (mahasiswa_aktif_id)
+
+Hasil uji (14/14 lulus):
+1. DDL memakai status diajukan/disetujui.
+2. DDL default status diajukan.
+3. DDL memiliki unique index pengajuan aktif.
+4. Insert pengajuan aktif pertama berhasil.
+5. Insert pengajuan aktif kedua untuk mahasiswa yang sama ditolak
+   SQLSTATE 23000 / error 1062.
+6. Transisi diajukan -> ditolak mengubah mahasiswa_aktif_id menjadi NULL.
+7. Pengajuan aktif baru diterima setelah transisi.
+8. Jumlah pengajuan aktif tetap tepat satu setelah transisi.
+9. Dua pengajuan non-aktif (ditolak + dibatalkan) untuk mahasiswa yang sama
+   diperbolehkan.
+10. UPDATE terisi = 6 saat kuota = 5 ditolak SQLSTATE HY000 / error 3819
+    oleh CHECK constraint.
+11. Pembimbing aktif kedua untuk mahasiswa yang sama ditolak error 1062.
+12. Setelah rollback: pengajuans = 0.
+13. Setelah rollback: pembimbings = 0.
+14. Setelah rollback: terisi = 0.
+
+Kesimpulan:
+Fondasi database untuk kuota, pengajuan aktif, dan pembimbing aktif sudah
+terbukti bekerja. Ini belum merupakan bukti penyelesaian masalah konkurensi;
+transaksi alokasi dan uji 3 request bersamaan masih harus dikerjakan.

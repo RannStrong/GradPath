@@ -4,7 +4,7 @@ namespace App\Enums;
 
 enum StatusPengajuan: string
 {
-    case Menunggu = 'menunggu';
+    case Diajukan = 'diajukan';
     case Disetujui = 'disetujui';
     case Ditolak = 'ditolak';
     case Dibatalkan = 'dibatalkan';
@@ -17,13 +17,13 @@ enum StatusPengajuan: string
      */
     public static function aktif(): array
     {
-        return [self::Menunggu->value, self::Disetujui->value];
+        return [self::Diajukan->value, self::Disetujui->value];
     }
 
     public function label(): string
     {
         return match ($this) {
-            self::Menunggu => 'Menunggu',
+            self::Diajukan => 'Diajukan',
             self::Disetujui => 'Disetujui',
             self::Ditolak => 'Ditolak',
             self::Dibatalkan => 'Dibatalkan',

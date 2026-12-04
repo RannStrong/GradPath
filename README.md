@@ -67,6 +67,6 @@ php artisan test
   Persetujuan nanti memakai conditional update atomik:
   `UPDATE dosens SET terisi = terisi + 1 WHERE id = ? AND terisi < kuota`.
 - `pengajuans.mahasiswa_aktif_id` (generated, `UNIQUE`): satu mahasiswa hanya
-  boleh punya satu pengajuan aktif (`menunggu`/`disetujui`).
+  boleh punya satu pengajuan aktif (`diajukan`/`disetujui`).
 - `pembimbings.mahasiswa_aktif_id` (generated, `UNIQUE`): satu mahasiswa hanya
   boleh punya satu pembimbing aktif.

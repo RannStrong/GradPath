@@ -12,7 +12,7 @@ return new class extends Migration
      *
      * Aturan "satu mahasiswa hanya boleh punya satu pengajuan aktif"
      * ditegakkan lewat generated column + UNIQUE index. Status aktif
-     * adalah `menunggu` dan `disetujui`; status lain menghasilkan NULL
+     * adalah `diajukan` dan `disetujui`; status lain menghasilkan NULL
      * sehingga tidak ikut terindeks (MySQL mengizinkan banyak NULL pada
      * UNIQUE index).
      */
@@ -25,8 +25,8 @@ return new class extends Migration
             $table->string('judul');
             $table->text('deskripsi');
             $table->string('dokumen_path')->nullable();
-            $table->enum('status', ['menunggu', 'disetujui', 'ditolak', 'dibatalkan'])
-                ->default('menunggu');
+            $table->enum('status', ['diajukan', 'disetujui', 'ditolak', 'dibatalkan'])
+                ->default('diajukan');
             $table->text('alasan_penolakan')->nullable();
             $table->foreignId('diputuskan_oleh')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('diputuskan_pada')->nullable();
@@ -40,7 +40,7 @@ return new class extends Migration
         DB::statement(
             "ALTER TABLE pengajuans ADD COLUMN mahasiswa_aktif_id BIGINT UNSIGNED
              GENERATED ALWAYS AS (
-                 CASE WHEN status IN ('menunggu', 'disetujui') THEN mahasiswa_id ELSE NULL END
+                 CASE WHEN status IN ('diajukan', 'disetujui') THEN mahasiswa_id ELSE NULL END
              ) STORED"
         );
 
