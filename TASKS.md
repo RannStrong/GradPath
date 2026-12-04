@@ -26,8 +26,8 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 
 - [x] 2.1 Tulis `ARCHITECTURE.md`: struktur 3-tier (klien, REST API, database) dan alur data. *Selesai: tanggung jawab tiap lapisan, daftar endpoint, alur persetujuan/pembatalan, urutan penguncian dosen lalu pengajuan, penanganan 409/403/422, dan skenario E-07.*
 - [x] 2.2 Rancang ERD: pengguna, dosen (kolom `kuota`, `terisi`), pengajuan bimbingan. *Selesai: ERD Mermaid di `ARCHITECTURE.md` mencakup `users`, `dosens`, `pengajuans`, `pembimbings` beserta `CHECK (terisi <= kuota)`, unique pengajuan aktif, dan unique pembimbing aktif.*
-- [ ] 2.3 Tulis `RULES.md`: standar kode, penamaan, dan aturan ACID (transaksi + penguncian baris). *Belum dibuat.*
-- [ ] 2.4 Putuskan strategi kuota: update atomik bersyarat atau `SELECT ... FOR UPDATE`, ditambah constraint database. *Strategi sudah diimplementasikan lewat conditional update + CHECK, tetapi belum tertulis di `RULES.md`.*
+- [x] 2.3 Tulis `RULES.md`: standar kode, penamaan, dan aturan ACID (transaksi + penguncian baris). *Selesai: `RULES.md` memuat standar transaksi/ACID, urutan kunci, larangan, penamaan, kode error, format JSON, dan aturan pengujian.*
+- [x] 2.4 Putuskan strategi kuota: update atomik bersyarat atau `SELECT ... FOR UPDATE`, ditambah constraint database. *Selesai: `RULES.md` menetapkan `lockForUpdate()` + update atomik `terisi = terisi + 1 WHERE terisi < kuota`, pemeriksaan jumlah baris (0 = `KUOTA_PENUH` 409), dan `CHECK` sebagai jaring pengaman terakhir.*
 
 ## Tahap 3 — Audit proyek yang ada (Hari 2)
 

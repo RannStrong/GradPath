@@ -363,6 +363,65 @@ Hasil:
 - Tidak ada kode program yang ditulis pada tugas ini.
 
 ============================================================
+[11] 2026-12-05 - Tulis RULES.md
+============================================================
+
+Tujuan:
+Menetapkan standar implementasi kuota, transaksi, penguncian, kode, error, dan
+pengujian GradPath berdasarkan REQUIREMENTS.md dan ARCHITECTURE.md, tanpa
+menulis kode dan tanpa mengklaim konkurensi selesai.
+
+Prompt:
+"""
+Tulis RULES.md di root repo. Baca REQUIREMENTS.md dan ARCHITECTURE.md dulu.
+Isi:
+(1) Strategi kuota: kunci baris dosen dengan SELECT ... FOR UPDATE (Laravel:
+lockForUpdate()) di dalam transaksi, lalu update atomik "UPDATE dosens SET
+terisi = terisi + 1 WHERE id = ? AND terisi < kuota" dan periksa jumlah baris
+yang berubah; 0 baris berarti KUOTA_PENUH (409). CHECK terisi <= kuota hanya
+jaring pengaman terakhir.
+(2) Larangan: jangan menghitung kuota dari SELECT biasa lalu menyimpan; pada
+isolasi REPEATABLE READ pembacaan biasa memakai snapshot lama. Selalu gunakan
+locking read atau update bersyarat.
+(3) Urutan kunci: dosen, pengajuan, pembimbing. Baca pengajuan tanpa kunci
+hanya untuk memperoleh dosen_id, lalu periksa ulang status setelah pengajuan
+dikunci.
+(4) Standar transaksi: DB::transaction dengan percobaan ulang untuk deadlock
+(1213), tangani lock timeout (1205), transaksi singkat, tanpa pemanggilan
+eksternal di dalamnya.
+(5) Standar kode, penamaan, kode error aplikasi, dan format respons JSON.
+(6) Aturan pengujian: setiap aturan kuota wajib punya test otomatis; uji
+konkurensi memakai proses paralel nyata.
+Jangan menulis kode. Jangan menyatakan konkurensi selesai.
+"""
+
+Hasil:
+- RULES.md dibuat di root repo.
+- Strategi kuota ditetapkan: lockForUpdate() pada baris dosen di dalam
+  transaksi, lalu update atomik terisi = terisi + 1 WHERE id = ? AND
+  terisi < kuota; jumlah baris harus 1 dan 0 baris berarti KUOTA_PENUH (409).
+- CHECK (terisi <= kuota) dinyatakan sebagai jaring pengaman terakhir; jika
+  terpicu, dianggap bug dan dipetakan ke 409 serta dicatat.
+- Larangan ditulis eksplisit: tidak boleh membaca kuota dengan SELECT biasa
+  lalu menyimpan, karena REPEATABLE READ memakai snapshot lama.
+- Urutan kunci ditetapkan: dosen -> pengajuan -> pembimbing. Pengajuan boleh
+  dibaca tanpa kunci hanya untuk memperoleh dosen_id; status wajib diperiksa
+  ulang setelah pengajuan dikunci.
+- Standar transaksi: DB::transaction dengan maksimal 3 percobaan untuk deadlock
+  1213, lock timeout 1205 dikembalikan sebagai 409 KONFLIK_SEMENTARA,
+  transaksi singkat, dan tanpa panggilan eksternal di dalam transaksi.
+- Standar kode, penamaan, kode error aplikasi, dan format respons JSON
+  ditetapkan.
+- Aturan pengujian: setiap aturan kuota wajib punya test otomatis; uji
+  konkurensi wajib memakai proses paralel nyata, bukan loop berurutan.
+- ARCHITECTURE.md diselaraskan: retry otomatis hanya untuk deadlock 1213;
+  konflik bisnis 409 dan lock timeout ditangani tanpa retry tanpa batas.
+- TASKS 2.3 dan 2.4 ditandai selesai.
+- E-01 dan E-07 tetap dinyatakan belum diimplementasikan dan belum diuji;
+  masalah konkurensi belum selesai.
+- Tidak ada kode program yang ditulis pada tugas ini.
+
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 

@@ -355,7 +355,7 @@ sequenceDiagram
 | Kuota sudah penuh | 409 `KUOTA_PENUH` |
 | Unique pembimbing bentrok | 409 `KONFLIK_PEMBIMBING` |
 | Gagal database tak terduga | 500, transaksi rollback |
-| Lock timeout/deadlock | 409 `KONFLIK_SEMENTARA` atau 503, transaksi rollback |
+| Lock timeout/deadlock | 409 `KONFLIK_SEMENTARA`, transaksi rollback |
 
 ---
 
@@ -435,8 +435,9 @@ Aturan anti-deadlock:
 2. Jangan membalik urutan di jalur mana pun.
 3. Jangan mengunci beberapa dosen sekaligus pada versi ini.
 4. Jangan melakukan operasi baca yang memegang kunci lama.
-5. Tangani deadlock (1213) dan lock wait timeout (1205) dengan rollback dan
-   respons konflik; jangan retry otomatis pada endpoint keputusan.
+5. Tangani deadlock (1213) dengan rollback dan retry terbatas sesuai
+   `RULES.md`; tangani lock wait timeout (1205) sebagai konflik tanpa retry
+   tanpa batas.
 6. Setelah kunci diperoleh, baca ulang status dan kuota dari database, bukan
    dari data yang sudah dibaca sebelumnya.
 7. Jaga transaksi tetap pendek dan lakukan otorisasi sebelum transaksi.
@@ -468,7 +469,7 @@ Aturan anti-deadlock:
 | Transisi status tidak diizinkan | 409 | `TRANSISI_TIDAK_VALID` | Muat ulang status. |
 | Kuota baru lebih kecil dari terisi | 409 | `KUOTA_DI_BAWAH_TERISI` | Tampilkan nilai terisi. |
 | Pembimbing aktif sudah ada | 409 | `KONFLIK_PEMBIMBING` | Muat ulang data. |
-| Deadlock atau lock timeout | 409/503 | `KONFLIK_SEMENTARA` | Tunggu dan muat ulang; jangan retry otomatis. |
+| Deadlock atau lock timeout | 409 | `KONFLIK_SEMENTARA` | Deadlock 1213 di-retry terbatas di server; klien memuat ulang, bukan mengulang sendiri. |
 | Kesalahan tak terduga | 500 | `INTERNAL_ERROR` | Tampilkan pesan umum dan log. |
 
 ### 7.3 Pemetaan error database
@@ -637,12 +638,13 @@ Observability:
    Tahap 4 jika alasan wajib disimpan.
 2. **Riwayat kuota**: belum ada tabel audit perubahan kuota. Saat ini hanya
    nilai akhir yang tersimpan.
-3. **Retry otomatis**: endpoint keputusan tidak boleh retry otomatis karena
-   dapat mengaburkan keputusan final. Klien diminta memuat ulang status.
+3. **Retry otomatis**: hanya untuk deadlock 1213, dengan batas percobaan dan
+   pengulangan seluruh transaksi. Konflik bisnis 409 tidak di-retry otomatis.
+   Klien diminta memuat ulang status.
 4. **Idempotency key**: belum ada. Perlindungan sementara berasal dari status
    final dan unique constraint.
-5. **Lock timeout**: nilai timeout dan strategi respons 409/503 perlu
-   ditetapkan pada `RULES.md`.
+5. **Lock timeout**: `innodb_lock_wait_timeout` dan respons 409
+   `KONFLIK_SEMENTARA` ditetapkan pada `RULES.md`.
 6. **Kesesuaian database**: constraint dan generated column bergantung pada
    MySQL 8; test tidak boleh memakai SQLite.
 7. **Konkurensi belum terbukti**: E-01 dan E-07 baru rancangan. Masalah utama
