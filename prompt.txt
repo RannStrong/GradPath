@@ -317,6 +317,52 @@ Hasil:
 - Tidak ada kode program yang ditulis pada tugas ini.
 
 ============================================================
+[10] 2026-12-05 - Tulis ARCHITECTURE.md
+============================================================
+
+Tujuan:
+Merancang arsitektur GradPath berdasarkan REQUIREMENTS.md, TASKS.md, migrasi,
+dan model yang ada, tanpa menulis kode dan tanpa mengklaim konkurensi selesai.
+
+Prompt:
+"""
+Tulis ARCHITECTURE.md di root repo. Baca REQUIREMENTS.md, TASKS.md, migrasi,
+dan model dulu. Isi: (1) struktur 3-tier (klien, REST API MVC, database)
+beserta tanggung jawab tiap lapisan; (2) ERD dalam format Mermaid sesuai skema
+yang ada, lengkap dengan constraint (CHECK terisi <= kuota, unique pengajuan
+aktif, unique pembimbing aktif); (3) daftar endpoint REST (metode, path, peran,
+kode status); (4) alur data untuk persetujuan dan pembatalan, termasuk urutan
+penguncian baris (dosen dahulu, lalu pengajuan) agar tidak deadlock; (5)
+penanganan error (409, 403, 422). Tambahkan skenario ekstrem baru: dua
+penyetuju (dosen dan Kaprodi) memutuskan pengajuan yang sama bersamaan. Jangan
+menulis kode. Jangan menyatakan konkurensi selesai.
+"""
+
+Hasil:
+- ARCHITECTURE.md dibuat di root repo.
+- Struktur 3-tier dijelaskan: klien (Blade + JavaScript), REST API Laravel MVC
+  (route, middleware, controller, form request, policy, service, model, API
+  resource, exception handler), dan database MySQL 8 InnoDB.
+- ERD Mermaid memuat users, dosens, pengajuans, dan pembimbings, termasuk
+  generated column mahasiswa_aktif_id serta constraint CHECK (terisi <= kuota),
+  unique pengajuan aktif, dan unique pembimbing aktif.
+- Daftar endpoint REST mencakup metode, path, peran, kode sukses, dan error
+  utama (401/403/404/409/422).
+- Alur persetujuan dan pembatalan dijelaskan dalam transaksi dengan urutan
+  kunci dosen -> pengajuan -> pembimbing. Pembatalan mahasiswa atas pengajuan
+  diajukan hanya mengunci pengajuan karena tidak mengubah kuota.
+- Penanganan 403, 409, dan 422 dijelaskan beserta pemetaan error database dan
+  kode aplikasi (KUOTA_PENUH, SUDAH_DIPUTUSKAN, KONFLIK_PEMBIMBING, dan lain-lain).
+- Skenario ekstrem baru E-07 ditambahkan: dosen dan Kaprodi memutuskan
+  pengajuan yang sama bersamaan, dengan kombinasi setujui-setujui,
+  setujui-tolak, tolak-setujui, dan tolak-tolak.
+- E-01 dan E-07 dinyatakan belum diimplementasikan dan belum diuji. Dokumen
+  menegaskan masalah konkurensi belum selesai.
+- TASKS 2.1 dan 2.2 ditandai selesai. 2.3 dan 2.4 tetap belum dicentang karena
+  RULES.md belum ditulis.
+- Tidak ada kode program yang ditulis pada tugas ini.
+
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 

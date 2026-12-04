@@ -24,8 +24,8 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 
 ## Tahap 2 — Perancangan (Hari 1–2)
 
-- [ ] 2.1 Tulis `ARCHITECTURE.md`: struktur 3-tier (klien, REST API, database) dan alur data. *Belum dibuat.*
-- [ ] 2.2 Rancang ERD: pengguna, dosen (kolom `kuota`, `terisi`), pengajuan bimbingan. *Skema sudah ada di migrasi (`users`, `dosens`, `pengajuans`, `pembimbings`), tetapi ERD belum ditulis di `ARCHITECTURE.md`.*
+- [x] 2.1 Tulis `ARCHITECTURE.md`: struktur 3-tier (klien, REST API, database) dan alur data. *Selesai: tanggung jawab tiap lapisan, daftar endpoint, alur persetujuan/pembatalan, urutan penguncian dosen lalu pengajuan, penanganan 409/403/422, dan skenario E-07.*
+- [x] 2.2 Rancang ERD: pengguna, dosen (kolom `kuota`, `terisi`), pengajuan bimbingan. *Selesai: ERD Mermaid di `ARCHITECTURE.md` mencakup `users`, `dosens`, `pengajuans`, `pembimbings` beserta `CHECK (terisi <= kuota)`, unique pengajuan aktif, dan unique pembimbing aktif.*
 - [ ] 2.3 Tulis `RULES.md`: standar kode, penamaan, dan aturan ACID (transaksi + penguncian baris). *Belum dibuat.*
 - [ ] 2.4 Putuskan strategi kuota: update atomik bersyarat atau `SELECT ... FOR UPDATE`, ditambah constraint database. *Strategi sudah diimplementasikan lewat conditional update + CHECK, tetapi belum tertulis di `RULES.md`.*
 

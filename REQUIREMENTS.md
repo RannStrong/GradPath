@@ -123,7 +123,7 @@ Status yang dikenal: **diajukan**, **disetujui**, **ditolak**, **dibatalkan**.
 
 | Status | Arti | Aktif? | Efek kuota | Siapa yang boleh menetapkan |
 |---|---|---|---|---|
-| diajukan | Pengajuan sudah dikirim dan menunggu keputusan. | Ya | Tidak ada | Mahasiswa (saat membuat pengajuan) |
+| diajukan | Pengajuan sudah dikirim dan belum diputuskan. | Ya | Tidak ada | Mahasiswa (saat membuat pengajuan) |
 | disetujui | Pengajuan diterima; mahasiswa resmi dibimbing dosen tersebut. | Ya | Bertambah 1 | Dosen tujuan atau Kaprodi |
 | ditolak | Pengajuan ditolak dengan alasan. | Tidak | Tidak ada | Dosen tujuan atau Kaprodi |
 | dibatalkan | Pengajuan dibatalkan sebelum atau sesudah disetujui. | Tidak | Tidak ada, atau berkurang 1 jika sebelumnya disetujui | Mahasiswa (dari diajukan) atau Kaprodi (dari disetujui) |
