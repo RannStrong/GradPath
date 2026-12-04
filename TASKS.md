@@ -1,86 +1,68 @@
-# TASKS — GradPath
+# TASKS.md — Sistem Kuota & Bimbingan Tugas Akhir
 
-Sistem kuota & bimbingan tugas akhir (Tema 5, Final Project Vibe Coding).
+Papan tugas untuk memandu eksekusi AI. Kerjakan **satu tugas per prompt**, urut dari atas.
 
-## Aturan inti yang tidak boleh dilanggar
+## Aturan kerja (wajib dibaca AI sebelum setiap tugas)
 
-- Kuota maksimal dosen = 5 mahasiswa (default, bisa diatur per dosen).
-- Persetujuan ke-(kuota+1) harus **ditolak mutlak** dengan HTTP 409.
-- Validasi final di server + database, bukan hanya klien.
-- Satu transaksi DB dengan **conditional update atomik** atau `SELECT ... FOR UPDATE`.
-- Constraint DB: `terisi <= kuota` dan satu mahasiswa hanya punya satu pengajuan/pembimbing aktif.
-- Jika proses gagal di tengah, seluruh transaksi rollback.
-- Server tidak boleh macet saat penolakan terjadi.
+1. Baca `REQUIREMENTS.md`, `ARCHITECTURE.md`, dan `RULES.md` di root repo sebelum menulis kode.
+2. Kerjakan hanya tugas yang diminta. Jangan mengubah file di luar cakupan tugas.
+3. Kuota dosen **tidak boleh** dicek di sisi klien saja. Validasi final wajib di server dan database.
+4. Setiap operasi yang mengubah kuota harus berada dalam **satu transaksi** dan tahan terhadap permintaan bersamaan (race condition).
+5. Jangan memasukkan password, `APP_KEY`, atau isi `.env` ke kode maupun `prompt.txt`.
+6. Setelah tugas selesai, jelaskan apa yang diubah dan cara mengujinya.
 
-## Tahap pengerjaan
+Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 
-### Tahap 1 — Scaffold proyek (selesai)
+---
 
-- [x] Laravel 10 + PHP 8.1 + MySQL 8.
-- [x] Konfigurasi `.env` / `.env.example` → database `gradpath`.
-- [x] Struktur 3-tier: klien, REST API JSON (MVC), database relasional.
-- [x] Enum domain: `Role`, `StatusPengajuan`.
-- [x] Seeder akun demo (kaprodi, 2 dosen, 3 mahasiswa).
+## Tahap 1 — Perencanaan (Hari 1)
 
-### Tahap 2 — Migrasi & constraint database (selesai)
+- [x] 1.1 Buat `prompt.txt` di root repo (format: tanggal, tujuan, prompt, hasil).
+- [x] 1.2 Tentukan aktor: Mahasiswa, Dosen, Kaprodi.
+- [x] 1.3 Tentukan aturan bisnis: kuota maksimal 5 per dosen, satu mahasiswa hanya satu pembimbing aktif, status pengajuan (diajukan, disetujui, ditolak).
+- [x] 1.4 Tulis `REQUIREMENTS.md` (fitur, aturan bisnis, skenario normal dan skenario ekstrem). *Selesai: mencakup aktor/hak akses, fitur, aturan bisnis, siklus status, skenario normal, skenario ekstrem, serta keputusan penyetuju dan pembatalan.*
 
-- [x] `users`: kolom `nama`, `role` (`mahasiswa`/`dosen`/`kaprodi`).
-- [x] `dosens`: profil dosen + `kuota` + `terisi`, `CHECK (terisi <= kuota)`.
-- [x] `pengajuans`: judul/proposal/status + generated column unik
-      `mahasiswa_aktif_id` agar satu mahasiswa hanya punya satu pengajuan aktif
-      (`menunggu`/`disetujui`).
-- [x] `pembimbings`: relasi mahasiswa–dosen–pengajuan + generated column unik
-      `mahasiswa_aktif_id` agar satu mahasiswa hanya punya satu pembimbing aktif.
-- [x] Model Eloquent + factory untuk seluruh tabel.
-- [x] `phpunit.xml` diarahkan ke MySQL `gradpath_test` (bukan SQLite) karena
-      constraint yang diuji adalah fitur MySQL.
+## Tahap 2 — Perancangan (Hari 1–2)
 
-### Tahap 3 — Autentikasi & otorisasi
+- [x] 2.1 Tulis `ARCHITECTURE.md`: struktur 3-tier (klien, REST API, database) dan alur data. *Selesai: tanggung jawab tiap lapisan, daftar endpoint, alur persetujuan/pembatalan, urutan penguncian dosen lalu pengajuan, penanganan 409/403/422, dan skenario E-07.*
+- [x] 2.2 Rancang ERD: pengguna, dosen (kolom `kuota`, `terisi`), pengajuan bimbingan. *Selesai: ERD Mermaid di `ARCHITECTURE.md` mencakup `users`, `dosens`, `pengajuans`, `pembimbings` beserta `CHECK (terisi <= kuota)`, unique pengajuan aktif, dan unique pembimbing aktif.*
+- [x] 2.3 Tulis `RULES.md`: standar kode, penamaan, dan aturan ACID (transaksi + penguncian baris). *Selesai: `RULES.md` memuat standar transaksi/ACID, urutan kunci, larangan, penamaan, kode error, format JSON, dan aturan pengujian.*
+- [x] 2.4 Putuskan strategi kuota: update atomik bersyarat atau `SELECT ... FOR UPDATE`, ditambah constraint database. *Selesai: `RULES.md` menetapkan `lockForUpdate()` + update atomik `terisi = terisi + 1 WHERE terisi < kuota`, pemeriksaan jumlah baris (0 = `KUOTA_PENUH` 409), dan `CHECK` sebagai jaring pengaman terakhir.*
 
-- [ ] Endpoint login/logout (Sanctum token).
-- [ ] Middleware/guard role: mahasiswa, dosen, kaprodi.
-- [ ] Policy: mahasiswa hanya boleh melihat/mengubah pengajuannya sendiri.
+## Tahap 3 — Audit proyek yang ada (Hari 2)
 
-### Tahap 4 — API pengajuan & persetujuan
+- [x] 3.1 Buat branch Git baru sebelum mengubah apa pun. *(branch `feat/tahap-1-3-dokumentasi`)*
+- [ ] 3.2 Tinjau controller/service alokasi dosen: apakah masih pola cek lalu simpan tanpa transaksi? *N/A — repo dibangun dari nol dan belum ada kode alokasi untuk diaudit. Pola cek-lalu-simpan dicatat sebagai risiko desain, bukan temuan audit.*
+- [ ] 3.3 Catat celah race condition yang ditemukan di `prompt.txt` dan `ARCHITECTURE.md`. *Sudah dicatat sebagai "Risiko Desain (Belum Diverifikasi)" di `prompt.txt`; bagian `ARCHITECTURE.md` belum dibuat.*
 
-- [ ] `POST /api/pengajuan` — mahasiswa mengajukan judul + memilih dosen.
-- [ ] `GET /api/pengajuan` — daftar sesuai role.
-- [ ] `POST /api/pengajuan/{id}/setujui` — dosen/kaprodi.
-- [ ] `POST /api/pengajuan/{id}/tolak` — dosen/kaprodi + alasan.
-- [ ] Persetujuan memakai satu transaksi:
-      1. conditional update `UPDATE dosens SET terisi = terisi + 1 WHERE id = ? AND terisi < kuota`;
-      2. jika affected rows = 0 → rollback + HTTP 409;
-      3. update status pengajuan + insert `pembimbings` dalam transaksi yang sama.
-- [ ] Idempotensi: pengajuan yang sudah diputus tidak bisa diproses ulang.
+## Tahap 4 — Backend (Hari 2–4)
 
-### Tahap 5 — Uji konkurensi (gerbang utama, belum boleh diklaim selesai)
+- [x] 4.1 Migrasi: tambahkan kolom `kuota` dan `terisi` pada dosen, constraint `CHECK (terisi <= kuota)` (MySQL 8). *Terverifikasi: update `terisi = 6` saat `kuota = 5` ditolak `ERROR 3819`.*
+- [x] 4.2 Tambahkan constraint unik agar satu mahasiswa tidak punya lebih dari satu pengajuan aktif. *Terverifikasi: insert pengajuan aktif kedua ditolak `ERROR 1062`; pembimbing aktif juga unik per mahasiswa.*
+- [ ] 4.3 Implementasi alokasi dalam satu transaksi: kunci baris dosen, cek kuota, tambah `terisi`, simpan pengajuan.
+- [ ] 4.4 Endpoint REST API (JSON): daftar dosen beserta sisa kuota, ajukan bimbingan, setujui/tolak, lihat status.
+- [ ] 4.5 Penanganan error yang jelas: kuota penuh (HTTP 409), data tidak valid (422), tidak berwenang (403).
+- [ ] 4.6 Autentikasi dan otorisasi per peran.
 
-- [ ] Siapkan Dosen A kuota 5, terisi 4.
-- [ ] Tembak 3 request persetujuan bersamaan.
-- [ ] Assert: tepat 1 sukses, 2 gagal HTTP 409 dengan pesan jelas.
-- [ ] Assert: `terisi` akhir = 5 dan tidak pernah > 5.
-- [ ] Assert: jumlah `pembimbings` aktif Dosen A = 5.
-- [ ] Assert: request yang ditolak tidak meninggalkan baris parsial (rollback).
-- [ ] Assert: server tetap merespons request lain (tidak deadlock/macet).
-- [ ] Baru setelah semua assert lulus, masalah utama boleh dinyatakan selesai.
+## Tahap 5 — Klien (Hari 4–5)
 
-### Tahap 6 — Klien
+- [ ] 5.1 Halaman mahasiswa: pilih dosen, ajukan, lihat status.
+- [ ] 5.2 Halaman dosen/Kaprodi: setujui atau tolak, lihat sisa kuota.
+- [ ] 5.3 Tampilkan pesan yang ramah saat kuota penuh, tanpa membuat halaman macet.
+- [ ] 5.4 Klien memanggil REST API (bukan akses database langsung).
 
-- [ ] Halaman login.
-- [ ] Dashboard mahasiswa: ajukan proposal, lihat status.
-- [ ] Dashboard dosen: daftar pengajuan + sisa kuota + tombol setujui/tolak.
-- [ ] Dashboard kaprodi: monitoring kuota & pengajuan.
-- [ ] Tangani HTTP 409 di UI dengan pesan yang jelas.
+## Tahap 6 — Pengujian (Hari 5–6)
 
-### Tahap 7 — Hardening & observability
+- [ ] 6.1 **Uji konkurensi (inti demo):** dosen kuota 5 dengan 4 terisi, kirim 3 request bersamaan. Hasil benar: 1 sukses, 2 ditolak, `terisi` tetap 5.
+- [ ] 6.2 Edge case: klik ganda, mahasiswa sudah punya pembimbing, dosen tidak ada, kuota sudah penuh sejak awal.
+- [ ] 6.3 Uji rollback: simulasikan kegagalan di tengah transaksi; kuota tidak boleh berubah.
+- [ ] 6.4 Uji otorisasi antarperan.
+- [ ] 6.5 Tulis feature test otomatis untuk 6.1–6.4 agar bisa dijalankan ulang. *Skenario constraint saat ini baru diuji lewat skrip sekali jalan; belum dipindahkan ke `tests/Feature`.*
 
-- [ ] Rate limit endpoint persetujuan.
-- [ ] Log setiap keputusan (actor, pengajuan, hasil, alasan).
-- [ ] Index & query review.
-- [ ] Konfigurasi produksi (debug off, cache config/route).
+## Tahap 7 — Dokumentasi & Presentasi (Hari 6–7)
 
-### Tahap 8 — Dokumentasi & demo
-
-- [ ] README final + diagram alur.
-- [ ] Panduan menjalankan uji konkurensi.
-- [ ] Data demo siap presentasi.
+- [ ] 7.1 Rapikan `README.md` (cara instal, menjalankan, dan menguji).
+- [ ] 7.2 Pastikan `REQUIREMENTS.md`, `ARCHITECTURE.md`, `RULES.md`, `TASKS.md`, dan `prompt.txt` ada di root repo.
+- [ ] 7.3 Siapkan skenario demo edge case (bukan hanya jalur normal).
+- [ ] 7.4 Tulis laporan UAS berdasarkan isi repo.
+- [ ] 7.5 Hari cadangan: perbaikan akhir dan latihan presentasi.

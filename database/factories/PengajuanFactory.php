@@ -20,7 +20,7 @@ class PengajuanFactory extends Factory
             'judul' => fake()->sentence(6),
             'deskripsi' => fake()->paragraph(),
             'dokumen_path' => null,
-            'status' => StatusPengajuan::Menunggu,
+            'status' => StatusPengajuan::Diajukan,
         ];
     }
 }
