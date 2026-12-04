@@ -54,8 +54,13 @@ Akun demo (password semuanya `password`):
 
 ## Menjalankan test
 
-Test memakai MySQL `gradpath_test` (bukan SQLite) karena constraint yang
-diuji adalah fitur khas MySQL: `CHECK`, generated column, dan `UNIQUE`.
+Konfigurasi test memakai MySQL `gradpath_test` (bukan SQLite) karena constraint
+yang diuji adalah fitur khas MySQL: `CHECK`, generated column, dan `UNIQUE`.
+
+Saat ini `php artisan test` baru berisi 2 test contoh bawaan Laravel. Itu
+**bukan** bukti kualitas atau bukti constraint. Skenario constraint sudah
+diverifikasi manual lewat skrip sekali jalan, tetapi belum dipindahkan ke
+`tests/Feature`; pemindahan itu tugas 6.5.
 
 ```bash
 php artisan test

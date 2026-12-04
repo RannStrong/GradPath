@@ -91,7 +91,8 @@ Hasil:
 - Model Eloquent, factory, dan seeder akun demo dibuat.
 - phpunit.xml diarahkan ke MySQL gradpath_test karena constraint yang diuji
   adalah fitur MySQL.
-- php artisan test: 2 passed.
+- php artisan test: 2 passed (hanya test contoh bawaan Laravel, bukan bukti
+  kualitas/constraint).
 - Uji constraint manual: CHECK menolak terisi=6 (error 3819), unique pengajuan
   dan unique pembimbing menolak duplikat (error 1062).
 - Masalah konkurensi BELUM diselesaikan dan belum diuji. Belum ada endpoint
@@ -181,7 +182,8 @@ Hasil:
   domain tersebut memang belum dibuat.
 - Verifikasi akhir: rg -i "menunggu" tanpa prompt.txt menghasilkan 0 hasil.
 - php -l pada 3 file PHP: tidak ada syntax error.
-- php artisan test: 2 passed.
+- php artisan test: 2 passed (hanya test contoh bawaan Laravel, bukan bukti
+  kualitas/constraint).
 
 Catatan keputusan:
 Migrasi awal 2026_12_04_000002_create_pengajuans_table.php diedit langsung
@@ -240,6 +242,43 @@ Hasil:
 - Catatan riwayat tetap utuh; hasil rg untuk kode/dokumentasi lain adalah 0.
 
 ============================================================
+[8] 2026-12-05 - Koreksi bukti verifikasi untuk laporan UAS
+============================================================
+
+Tujuan:
+Memastikan klaim di laporan cocok dengan bukti, tidak menyebut test bawaan
+sebagai bukti kualitas, dan mencatat utang feature test.
+
+Prompt:
+"""
+Tiga hal yang perlu dicek
+
+Angka "14/14 lulus", tapi yang tampil hanya 9 baris PASS. Mungkin sisanya
+assertion tambahan yang tidak ikut ditempel, tapi pastikan angkanya cocok
+dengan isi prompt.txt. Dosen akan membandingkan klaim dengan bukti.
+Uji tadi skrip sekali jalan, bukan test otomatis. Itu cukup untuk membuktikan
+sekarang, tapi tugas 6.5 meminta feature test yang bisa dijalankan ulang.
+Nanti minta AI memindahkan skenario ini ke tests/Feature, karena sebagian
+bagian refactor berikutnya bisa merusaknya tanpa ketahuan.
+php artisan test: 2 passed itu hanya test bawaan Laravel. Jangan sebut sebagai
+bukti kualitas di laporan. Bukti sebenarnya adalah skenario constraint tadi.
+"""
+
+Hasil:
+- Skrip verifikasi dijalankan ulang; output lengkap 14 PASS + 0 failed.
+- prompt.txt memuat 14 butir yang cocok dengan output skrip. Ringkasan
+  sebelumnya hanya menempel 9 baris: 3 assertion DDL tidak ditempel dan 3
+  assertion rollback digabung menjadi satu baris.
+- Ditambahkan catatan metodologi: 14 pemeriksaan berasal dari skrip sekali
+  jalan, bukan PHPUnit.
+- `php artisan test: 2 passed` dikoreksi di laporan menjadi test contoh bawaan
+  Laravel, bukan bukti kualitas.
+- TASKS 6.5 dan README diperbarui: skenario constraint belum dipindahkan ke
+  tests/Feature.
+- Catatan lingkungan: drive C: sempat penuh saat verifikasi ulang; cache npm
+  dan Composer yang regenerable dibersihkan agar proses bisa berjalan.
+
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 
@@ -275,6 +314,19 @@ DDL pengajuans:
 - mahasiswa_aktif_id = CASE WHEN status IN ('diajukan','disetujui')
   THEN mahasiswa_id ELSE NULL END, STORED
 - UNIQUE KEY pengajuans_mahasiswa_aktif_unique (mahasiswa_aktif_id)
+
+Catatan metodologi:
+- 14 pemeriksaan di bawah dijalankan oleh skrip verifikasi sekali jalan
+  (bukan PHPUnit) pada 2026-12-05. Skrip ini membuktikan kondisi saat itu,
+  tetapi belum repeatable.
+- Ringkasan percakapan sebelumnya hanya menampilkan 9 baris PASS: 3 assertion
+  DDL tidak ditempel dan 3 assertion rollback digabung menjadi satu baris.
+  Daftar 14 butir di bawah adalah bukti lengkap yang cocok dengan output skrip
+  (14 PASS + 0 failed).
+- `php artisan test: 2 passed` adalah test contoh bawaan Laravel, bukan bukti
+  kualitas atau bukti constraint. Bukti sebenarnya adalah 14 pemeriksaan ini.
+- Tugas 6.5: skenario ini harus dipindahkan ke tests/Feature agar bisa
+  dijalankan ulang setiap kali refactor.
 
 Hasil uji (14/14 lulus):
 1. DDL memakai status diajukan/disetujui.

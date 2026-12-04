@@ -57,7 +57,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 - [ ] 6.2 Edge case: klik ganda, mahasiswa sudah punya pembimbing, dosen tidak ada, kuota sudah penuh sejak awal.
 - [ ] 6.3 Uji rollback: simulasikan kegagalan di tengah transaksi; kuota tidak boleh berubah.
 - [ ] 6.4 Uji otorisasi antarperan.
-- [ ] 6.5 Tulis feature test otomatis untuk 6.1–6.4 agar bisa dijalankan ulang.
+- [ ] 6.5 Tulis feature test otomatis untuk 6.1–6.4 agar bisa dijalankan ulang. *Skenario constraint saat ini baru diuji lewat skrip sekali jalan; belum dipindahkan ke `tests/Feature`.*
 
 ## Tahap 7 — Dokumentasi & Presentasi (Hari 6–7)
 
