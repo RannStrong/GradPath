@@ -23,7 +23,17 @@ class PengajuanException extends RuntimeException
 
     public static function tidakBerwenang(): self
     {
-        return new self('Anda tidak berwenang menyetujui pengajuan ini.', 403, 'FORBIDDEN');
+        return new self('Anda tidak berwenang memutuskan pengajuan ini.', 403, 'FORBIDDEN');
+    }
+
+    public static function bukanPemilikPengajuan(): self
+    {
+        return new self('Anda bukan pemilik pengajuan ini.', 403, 'FORBIDDEN');
+    }
+
+    public static function alasanPenolakanWajib(): self
+    {
+        return new self('Alasan penolakan wajib diisi.', 422, 'VALIDATION_ERROR');
     }
 
     public static function sudahDiputuskan(): self
