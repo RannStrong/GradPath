@@ -41,7 +41,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 - [x] 4.2 Tambahkan constraint unik agar satu mahasiswa tidak punya lebih dari satu pengajuan aktif. *Terverifikasi: insert pengajuan aktif kedua ditolak `ERROR 1062`; pembimbing aktif juga unik per mahasiswa.*
 - [x] 4.3 Implementasi alokasi dalam satu transaksi: kunci baris dosen, cek kuota, tambah `terisi`, simpan pengajuan. *`PengajuanService::setujui` dalam `DB::transaction`, kunci dosen -> pengajuan, update atomik `terisi = terisi + 1 WHERE id = ? AND terisi < kuota`, rollback jika 0 baris. 7 feature test fungsional lulus (35 assertion). Retry deadlock 1213 belum diuji; konkurensi belum dinyatakan selesai.*
 - [x] 4.3b Service tolak dan batalkan oleh mahasiswa (pengajuan diajukan, tidak mengubah kuota). *Level service; test fungsional (8 test) dan uji mutasi pemeriksaan status lulus; konkurensi (E-07) belum diuji.*
-- [ ] 4.3c Pembatalan oleh Kaprodi atas pengajuan disetujui (`terisi` berkurang 1 dan pembimbing dinonaktifkan dalam satu transaksi, urutan kunci dosen, pengajuan, pembimbing).
+- [x] 4.3c Pembatalan oleh Kaprodi atas pengajuan disetujui (`terisi` berkurang 1 dan pembimbing dinonaktifkan dalam satu transaksi, urutan kunci dosen, pengajuan, pembimbing). *Level service; 7 test fungsional dan uji mutasi pemeriksaan status lulus; konkurensi (E-07, 6.1c) belum diuji; alasan pembatalan memakai kolom `alasan_penolakan` (celah skema, dicatat di REQUIREMENTS).*
 - [ ] 4.4 Endpoint REST API (JSON): daftar dosen beserta sisa kuota, ajukan bimbingan, setujui/tolak, lihat status.
 - [ ] 4.5 Penanganan error yang jelas: kuota penuh (HTTP 409), data tidak valid (422), tidak berwenang (403).
 - [ ] 4.6 Autentikasi dan otorisasi per peran.

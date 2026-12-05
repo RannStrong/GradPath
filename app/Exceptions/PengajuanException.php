@@ -36,6 +36,11 @@ class PengajuanException extends RuntimeException
         return new self('Alasan penolakan wajib diisi.', 422, 'VALIDATION_ERROR');
     }
 
+    public static function alasanPembatalanWajib(): self
+    {
+        return new self('Alasan pembatalan wajib diisi.', 422, 'VALIDATION_ERROR');
+    }
+
     public static function sudahDiputuskan(): self
     {
         return new self('Pengajuan sudah diputuskan.', 409, 'SUDAH_DIPUTUSKAN');
@@ -50,6 +55,16 @@ class PengajuanException extends RuntimeException
     {
         return new self(
             'Kuota invariant database terlanggar (CHECK terisi <= kuota).',
+            500,
+            'KUOTA_INVARIAN_TERLANGGAR',
+            $previous,
+        );
+    }
+
+    public static function kuotaInvariantTidakKonsisten(?Throwable $previous = null): self
+    {
+        return new self(
+            'Invarian kuota bimbingan terlanggar.',
             500,
             'KUOTA_INVARIAN_TERLANGGAR',
             $previous,
