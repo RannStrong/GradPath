@@ -567,6 +567,116 @@ Hasil:
 - 4.3 tetap [x] dengan catatan yang ada. Tidak ada centang tugas lain yang diubah.
 - Tidak ada kode yang ditulis.
 ============================================================
+[15] 2026-12-05 - Uji konkurensi E-01 (TASKS 6.1)
+============================================================
+
+Tujuan:
+Menulis dan menjalankan uji konkurensi E-01 untuk PengajuanService::setujui
+(proses paralel nyata, gradpath_test, data committed) dengan kontrol negatif
+dan uji mutasi whereColumn.
+
+Prompt:
+"""
+Tulis uji konkurensi E-01 untuk PengajuanService::setujui sesuai RULES.md. Hanya satu tugas ini.
+
+Skenario: dosen kuota 5, terisi 4; tiga pengajuan dari tiga mahasiswa berbeda untuk dosen itu, disetujui bersamaan.
+
+Syarat wajib:
+1. Data uji benar-benar di-commit ke database gradpath_test. Jangan pakai RefreshDatabase atau DatabaseTransactions.
+2. Pengaman: sebelum menghapus atau mengisi data apa pun, cek SELECT DATABASE() = 'gradpath_test'; selain itu hentikan test. Jangan menyentuh gradpath, kuota_bimbingan, atau uinsi_library.
+3. Paralel nyata: jalankan 3 proses PHP terpisah (proc_open atau Symfony Process) yang menjalankan service dengan DB_DATABASE=gradpath_test. Windows tidak mendukung pcntl_fork. Semua proses booting dulu, lalu menunggu waktu mulai bersama (timestamp mikrodetik yang sama) sebelum memanggil service. Jangan loop berurutan, jangan mock. Setiap proses menulis hasil (sukses atau kode error) ke keluaran JSON.
+4. Assert: tepat 1 proses sukses, 2 mendapat KUOTA_PENUH, terisi = 5, tepat 1 pembimbing aktif baru, dan 2 pengajuan tetap diajukan.
+5. Kontrol negatif: buat varian salah di folder tests (bukan app) yang membaca terisi dengan SELECT biasa, jeda 200 ms, lalu menulis nilai absolut terisi = nilai_terbaca + 1 (bukan terisi + 1) tanpa penguncian. Test kontrol harus membuktikan varian itu melanggar kuota: lebih dari 1 proses sukses dan jumlah pembimbing aktif dosen melebihi kuota (CHECK tidak terpicu karena nilai absolut tetap 5).
+6. Uji mutasi pada service asli: hapus sementara whereColumn pada update kuota, jalankan test konkurensi dan tunjukkan hasilnya, lalu kembalikan dan buktikan lulus lagi.
+
+Jangan menyatakan konkurensi selesai sebelum keluaran semua keadaan (service asli lulus, varian salah melanggar, mutasi gagal, setelah dikembalikan lulus) ditampilkan. Catat prompt dan keluaran di prompt.txt.
+"""
+
+Hasil:
+- File baru:
+  - tests/Feature/PengajuanConcurrencyE01Test.php (tanpa RefreshDatabase/DatabaseTransactions)
+  - tests/Fixtures/Concurrency/E01Worker.php (worker proses terpisah)
+  - tests/Fixtures/Concurrency/PengajuanServiceVarianSalah.php (varian salah, hanya tests/)
+- Guard DB: sebelum hapus/isi data, cek SELECT DATABASE() = 'gradpath_test' dan
+  config DB; selain itu RuntimeException. Tidak menyentuh gradpath/kuota_bimbingan/uinsi_library.
+- Data disiapkan lewat Eloquent ke gradpath_test, lalu dicek transactionLevel()==0
+  (tidak ada transaksi aktif) sebelum proses paralel.
+- Paralel nyata: 3 proses PHP terpisah via proc_open (PHP_BINARY) dengan env
+  DB_DATABASE=gradpath_test. Setiap worker boot Laravel, tulis file ready, menunggu
+  file start_at_us (timestamp mikrodetik bersama, ditulis main process setelah semua ready),
+  lalu memanggil service dan menulis JSON hasil.
+- Kontrol negatif (varian salah, di tests/, bukan app): SELECT terisi biasa (tanpa lock),
+  usleep(200ms), lalu UPDATE terisi = nilai_terbaca + 1 (nilai absolut, bukan increment atomik),
+  tanpa lockForUpdate/whereColumn. Membuktikan pelanggaran kuota.
+
+Keluaran (4 keadaan):
+
+1) SERVICE ASLI LULUS (PASS)
+==== SERVICE ASLI (E-01) ====
+DATABASE=gradpath_test
+P1: {"ok":false,"pengajuan_id":16,"status":null,"error_code":"KUOTA_PENUH","http_status":409,"worker_pid":28064}
+P2: {"ok":true,"pengajuan_id":17,"status":"disetujui","error_code":null,"worker_pid":26084}
+P3: {"ok":false,"pengajuan_id":18,"status":null,"error_code":"KUOTA_PENUH","http_status":409,"worker_pid":28436}
+SUKSES=1
+ERROR_CODES=["KUOTA_PENUH",null,"KUOTA_PENUH"]
+TERISI=5
+PEMBIMBING_AKTIF_DOSEN=1
+PENGAJUAN_DIAJUKAN_TERSISA=2
+=> 1 passed (12 assertions)
+
+2) KONTROL NEGATIF / VARIAN SALAH MELANGGAR KUOTA (PASS sebagai bukti pelanggaran)
+==== KONTROL NEGATIF (VARIAN SALAH) ====
+DATABASE=gradpath_test
+P1: {"ok":true,"pengajuan_id":25,"status":"disetujui","error_code":null,"worker_pid":17892}
+P2: {"ok":true,"pengajuan_id":26,"status":"disetujui","error_code":null,"worker_pid":18084}
+P3: {"ok":true,"pengajuan_id":27,"status":"disetujui","error_code":null,"worker_pid":4320}
+SUKSES=3
+ERROR_CODES=[null,null,null]
+TERISI=5
+PEMBIMBING_AKTIF_DOSEN=3
+PENGAJUAN_DIAJUKAN_TERSISA=0
+=> 3 proses sukses (seharusnya hanya 1 slot tersisa), 3 pembimbing aktif padahal
+   slot tersisa hanya 1 (terisi awal 4, kuota 5), terisi tetap 5 karena write absolut
+   (CHECK tidak terpicu). Ini membuktikan varian salah melanggar kuota.
+
+3) MUTASI whereColumn DIHAPUS PADA SERVICE ASLI (FAIL - sesuai harapan)
+==== SERVICE ASLI (E-01) ====
+DATABASE=gradpath_test
+P1: {"ok":false,"pengajuan_id":28,"status":null,"error_code":"KUOTA_INVARIAN_TERLANGGAR","http_status":500,"worker_pid":15452}
+P2: {"ok":false,"pengajuan_id":29,"status":null,"error_code":"KUOTA_INVARIAN_TERLANGGAR","http_status":500,"worker_pid":27084}
+P3: {"ok":true,"pengajuan_id":30,"status":"disetujui","error_code":null,"worker_pid":22764}
+SUKSES=1
+ERROR_CODES=["KUOTA_INVARIAN_TERLANGGAR","KUOTA_INVARIAN_TERLANGGAR",null]
+TERISI=5
+PEMBIMBING_AKTIF_DOSEN=1
+PENGAJUAN_DIAJUKAN_TERSISA=2
+=> FAIL: "Tepat 2 proses harus gagal KUOTA_PENUH. Failed asserting that actual size 0 matches expected size 2."
+   (proses gagal dengan KUOTA_INVARIAN_TERLANGGAR 500 karena CHECK 3819 terpicu,
+   bukan KUOTA_PENUH 409)
+
+4) SETELAH DIKEMBALIKAN (PASS)
+==== SERVICE ASLI (E-01) ====
+DATABASE=gradpath_test
+P1: {"ok":true,"pengajuan_id":31,"status":"disetujui","error_code":null,"worker_pid":4128}
+P2: {"ok":false,"pengajuan_id":32,"status":null,"error_code":"KUOTA_PENUH","http_status":409,"worker_pid":24164}
+P3: {"ok":false,"pengajuan_id":33,"status":null,"error_code":"KUOTA_PENUH","http_status":409,"worker_pid":8024}
+SUKSES=1
+ERROR_CODES=[null,"KUOTA_PENUH","KUOTA_PENUH"]
+TERISI=5
+PEMBIMBING_AKTIF_DOSEN=1
+PENGAJUAN_DIAJUKAN_TERSISA=2
+=> 1 passed (12 assertions)
+
+Catatan:
+- Uji mutasi whereColumn dikembalikan; rg "whereColumn" app/Services/PengajuanService.php
+  menunjukkan 1 kecocokan.
+- Assert kontrol negatif disesuaikan agar bermakna untuk skenario 3 kandidat/1 slot:
+  pembimbing aktif > 1 (melebihi slot tersisa), bukan > 5 (mustahil karena hanya 3 kandidat).
+  Bukti pelanggaran tetap jelas: 3 sukses dari 1 slot, terisi absolut tetap 5.
+- Konkurensi E-01 untuk skenario ini lulus pada service asli; ini BUKAN pernyataan
+  bahwa seluruh masalah konkurensi selesai (E-07/6.1b, 6.1c, retry deadlock paralel
+  masih terbuka).
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 
