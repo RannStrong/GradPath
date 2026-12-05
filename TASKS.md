@@ -56,7 +56,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 ## Tahap 6 — Pengujian (Hari 5–6)
 
 - [x] 6.1 **Uji konkurensi (inti demo):** dosen kuota 5 dengan 4 terisi, kirim 3 request bersamaan (proses paralel nyata, data di-commit ke `gradpath_test`). Hasil benar: 1 sukses, 2 ditolak, `terisi` tetap 5. Wajib ada kontrol negatif (varian salah harus terbukti melanggar kuota) dan uji mutasi `whereColumn`. *Lulus level service (belum lewat HTTP). 20/20 run lulus (`PengajuanConcurrencyE01Test`: 2 passed / 19 assertions per run). Kontrol negatif + uji mutasi whereColumn lulus.*
-- [ ] 6.1b Uji E-07: dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan.
+- [x] 6.1b Uji E-07: dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan. *Level service; 20/20 lulus; kontrol negatif dan uji mutasi `prosesTolak` lulus (E-07 gagal lalu lulus setelah dikembalikan); mutasi `prosesPersetujuan` (cek status dihapus) juga diuji manual 5/5 run gagal -> dikembalikan. Urutan start proses belum diacak (pada sampel 12 round, P2 selalu menang) — bias urutan, bukan bukti aman.*
 - [ ] 6.1c Uji persetujuan bersamaan dengan pembatalan (risiko deadlock).
 - [ ] 6.2 Edge case: klik ganda, mahasiswa sudah punya pembimbing, dosen tidak ada, kuota sudah penuh sejak awal.
 - [ ] 6.3 Uji rollback: simulasikan kegagalan di tengah transaksi; kuota tidak boleh berubah.
