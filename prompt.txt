@@ -677,6 +677,24 @@ Catatan:
   bahwa seluruh masalah konkurensi selesai (E-07/6.1b, 6.1c, retry deadlock paralel
   masih terbuka).
 ============================================================
+[16] 2026-12-05 - Pengulangan E-01 20x + cek temp + centang 6.1
+============================================================
+
+Tujuan:
+Memastikan hasil E-01 bukan kebetulan (fluke) dengan pengulangan 20x, memastikan
+tidak ada file temp test yang tertinggal/ter-commit, dan menandai 6.1.
+
+Perintah:
+1..20 | ForEach-Object { php artisan test --filter=PengajuanConcurrencyE01Test }
+
+Hasil:
+- 20/20 PASS, 0 FAIL (setiap run: 2 passed, 19 assertions; exit=0).
+- Cek folder temp: tidak ada direktori storage/app/e01-* yang tertinggal.
+- git status bersih (tidak ada file temp ter-commit).
+- TASKS.md 6.1 dicentang dengan catatan "level service, belum lewat HTTP".
+- Konkurensi belum dinyatakan selesai (E-07/6.1b, 6.1c, retry deadlock paralel,
+  dan pengujian lewat HTTP masih terbuka).
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 
