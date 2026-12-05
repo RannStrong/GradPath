@@ -476,6 +476,55 @@ Hasil:
   konkurensi tetap belum dinyatakan selesai.
 
 ============================================================
+[13] 2026-12-05 - Perbaikan pemetaan CHECK kuota + uji mutasi
+============================================================
+
+Tujuan:
+Memperbaiki pemetaan error CHECK 3819 pada increment kuota agar tidak
+disamarkan sebagai KUOTA_PENUH, sesuai RULES.md.
+
+Prompt:
+"""
+Perbaiki PengajuanService sesuai RULES.md: error CHECK 3819 pada penambahan
+kuota tidak boleh dipetakan ke KUOTA_PENUH. Catat dengan Log::critical
+(sertakan pengajuan_id dan dosen_id), lalu lempar sebagai error internal 500
+dengan kode KUOTA_INVARIAN_TERLANGGAR. Tambahkan satu feature test yang
+membuktikan jalur ini tidak menghasilkan KUOTA_PENUH. Jangan mengubah hal lain.
+"""
+
+Hasil:
+- PengajuanService: CHECK 3819 pada increment kuota tidak lagi dipetakan ke
+  KUOTA_PENUH. Service mencatat Log::critical (pengajuan_id, dosen_id, error)
+  lalu melempar PengajuanException 500 KUOTA_INVARIAN_TERLANGGAR.
+- PengajuanException: ditambah factory kuotaInvariantTerlanggar() (500,
+  KUOTA_INVARIAN_TERLANGGAR).
+- Docblock setujui() ditambah larangan memanggil dari dalam DB::transaction lain
+  (retry deadlock hanya valid saat transaksi terluar).
+- Test baru: pelanggaran_check_kuota_dipetakan_sebagai_error_internal_bukan_kuota_penuh
+  (simulasi 3819 via DB::beforeExecuting) -> 500 KUOTA_INVARIAN_TERLANGGAR,
+  bukan KUOTA_PENUH; status pengajuan tetap diajukan, terisi tetap, tidak ada
+  pembimbing; Log::critical tercatat dengan pengajuan_id dan dosen_id.
+- Test rollback penuh sudah menegaskan terisi kembali ke nilai awal dan status
+  pengajuan tetap diajukan saat pembuatan pembimbing gagal (tidak diubah).
+
+Uji mutasi (sesuai instruksi):
+1. Baris ->whereColumn('terisi', '<', 'kuota') dihapus sementara.
+2. php artisan test --filter=PengajuanServiceSetujuiTest: 1 FAILED, 7 passed.
+   Test "persetujuan ditolak saat kuota penuh" gagal:
+   "Failed asserting that 500 is identical to 409" (baris assert status 409
+   KUOTA_PENUH). Ini membuktikan test kuota penuh sekarang mendeteksi hilangnya
+   penjaga utama.
+3. Baris whereColumn dikembalikan.
+4. php artisan test --filter=PengajuanServiceSetujuiTest: 8 passed (42
+   assertions).
+
+Catatan:
+- Tanpa perbaikan pemetaan ini, uji mutasi langkah 2 akan tetap lulus (CHECK
+  3819 dulu dipetakan ke KUOTA_PENUH), sehingga test kuota penuh tidak
+  membuktikan penjaga whereColumn bekerja.
+- Masalah konkurensi tetap belum dinyatakan selesai.
+
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 

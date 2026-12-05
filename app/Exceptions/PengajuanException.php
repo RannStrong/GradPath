@@ -36,6 +36,16 @@ class PengajuanException extends RuntimeException
         return new self('Kuota dosen sudah penuh.', 409, 'KUOTA_PENUH', $previous);
     }
 
+    public static function kuotaInvariantTerlanggar(?Throwable $previous = null): self
+    {
+        return new self(
+            'Kuota invariant database terlanggar (CHECK terisi <= kuota).',
+            500,
+            'KUOTA_INVARIAN_TERLANGGAR',
+            $previous,
+        );
+    }
+
     public static function konflikPembimbing(?Throwable $previous = null): self
     {
         return new self(

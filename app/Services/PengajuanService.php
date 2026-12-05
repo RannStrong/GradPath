@@ -10,6 +10,7 @@ use App\Models\Pengajuan;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class PengajuanService
@@ -21,6 +22,8 @@ class PengajuanService
      *
      * Urutan kunci: dosen -> pengajuan -> pembimbing.
      * Retry hanya untuk deadlock MySQL 1213; konflik bisnis tidak diulang.
+     * Jangan panggil method ini dari dalam DB::transaction lain; retry deadlock
+     * hanya valid saat transaksi ini adalah transaksi terluar.
      */
     public function setujui(int $pengajuanId, User $aktor): Pengajuan
     {
@@ -104,7 +107,13 @@ class PengajuanService
                 ->increment('terisi');
         } catch (QueryException $e) {
             if ($this->adalahCheckKuota($e)) {
-                throw PengajuanException::kuotaPenuh($e);
+                Log::critical('Kuota invariant terlanggar: CHECK terisi <= kuota terpicu.', [
+                    'pengajuan_id' => $pengajuan->id,
+                    'dosen_id' => $dosen->id,
+                    'error' => $e->getMessage(),
+                ]);
+
+                throw PengajuanException::kuotaInvariantTerlanggar($e);
             }
 
             throw $e;

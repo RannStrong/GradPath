@@ -9,7 +9,11 @@ use App\Models\Pembimbing;
 use App\Models\Pengajuan;
 use App\Models\User;
 use App\Services\PengajuanService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use PDOException;
 use Tests\TestCase;
 
 class PengajuanServiceSetujuiTest extends TestCase
@@ -85,6 +89,58 @@ class PengajuanServiceSetujuiTest extends TestCase
         $this->assertDatabaseMissing('pembimbings', [
             'pengajuan_id' => $pengajuan->id,
         ]);
+    }
+
+    public function test_pelanggaran_check_kuota_dipetakan_sebagai_error_internal_bukan_kuota_penuh(): void
+    {
+        $dosen = Dosen::factory()->create(['kuota' => 5, 'terisi' => 0]);
+        $mahasiswa = User::factory()->mahasiswa()->create();
+        $pengajuan = $this->buatPengajuan($dosen, $mahasiswa);
+
+        Log::spy();
+
+        // Simulasikan CHECK 3819 dari database saat increment kuota.
+        // Ini mewakili kasus bug: penjaga whereColumn terlepas sehingga
+        // increment melanggar constraint chk_dosens_terisi_dalam_kuota.
+        DB::beforeExecuting(function (string $query, array $bindings, $connection): void {
+            if (str_contains($query, 'update `dosens` set `terisi`')) {
+                $pdo = new PDOException(
+                    "SQLSTATE[HY000]: General error: 3819 Check constraint 'chk_dosens_terisi_dalam_kuota' is violated.",
+                    0,
+                );
+                $pdo->errorInfo = ['HY000', 3819, "Check constraint 'chk_dosens_terisi_dalam_kuota' is violated."];
+
+                throw new QueryException($connection->getName(), $query, $bindings, $pdo);
+            }
+        });
+
+        $e = $this->harapkanPengajuanException(
+            fn () => $this->setujui($pengajuan, $dosen->user),
+        );
+
+        $this->assertSame(500, $e->status);
+        $this->assertSame('KUOTA_INVARIAN_TERLANGGAR', $e->errorCode);
+        $this->assertNotSame('KUOTA_PENUH', $e->errorCode);
+        $this->assertDatabaseHas('dosens', [
+            'id' => $dosen->id,
+            'terisi' => 0,
+        ]);
+        $this->assertDatabaseHas('pengajuans', [
+            'id' => $pengajuan->id,
+            'status' => 'diajukan',
+            'diputuskan_oleh' => null,
+        ]);
+        $this->assertDatabaseMissing('pembimbings', [
+            'pengajuan_id' => $pengajuan->id,
+        ]);
+
+        Log::shouldHaveReceived('critical')
+            ->once()
+            ->withArgs(function (string $message, array $context) use ($pengajuan, $dosen): bool {
+                return str_contains($message, 'Kuota invariant terlanggar')
+                    && $context['pengajuan_id'] === $pengajuan->id
+                    && $context['dosen_id'] === $dosen->id;
+            });
     }
 
     public function test_keputusan_kedua_ditolak_dan_tidak_menambah_kuota_lagi(): void
