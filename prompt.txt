@@ -816,6 +816,65 @@ Verifikasi pengurangan kuota:
 Full suite: 27 passed (139 assertions).
 Catatan: konkurensi belum dinyatakan selesai (tanpa uji konkurensi/HTTP).
 ============================================================
+[19] 2026-12-05 - TASKS 6.1b: Uji konkurensi E-07 (keputusan ganda)
+============================================================
+
+Prompt (inti):
+Tulis uji konkurensi E-07. Satu pengajuan berstatus diajukan; dosen tujuan dan
+Kaprodi memutuskannya bersamaan dalam dua proses terpisah. Gunakan ulang
+infrastruktur E-01 (worker proses terpisah, barrier ready, timestamp mulai
+bersama, data di-commit ke gradpath_test, guard SELECT DATABASE()='gradpath_test').
+Empat kombinasi: setujui-setujui, setujui-tolak, tolak-setujui, tolak-tolak.
+Assert: tepat 1 sukses + 1 gagal 409 SUDAH_DIPUTUSKAN; status akhir cocok pemenang;
+pemenang setujui => terisi+1 dan 1 pembimbing aktif; pemenang tolak => terisi dan
+pembimbing tidak berubah. Ulangi tiap kombinasi beberapa putaran. Kontrol negatif:
+varian tanpa cek status setelah lock harus terbukti inkonsisten. Uji mutasi pada
+kode asli: hapus cek status setelah lock pada prosesTolak => E-07 gagal, kembalikan
+=> lulus. Jangan nyatakan konkurensi selesai.
+
+Perubahan:
+- tests/Feature/PengajuanConcurrencyE07Test.php (baru)
+- tests/Fixtures/Concurrency/E07Worker.php (baru; worker 2-proses, action setujui/tolak)
+- tests/Fixtures/Concurrency/PengajuanServiceVarianTanpaCekStatus.php (baru; kontrol negatif)
+- TASKS.md (6.1b dicentang)
+
+Hasil (service asli, 5 passed / 112 assertions per run):
+- setujui-vs-setujui (3 round): 1 sukses (disetujui) + 1 SUDAH_DIPUTUSKAN,
+  STATUS_AKHIR=disetujui, TERISI=1, PEMBIMBING_AKTIF_DOSEN=1.
+- setujui-vs-tolak (3 round): 1 sukses (tolak) + 1 SUDAH_DIPUTUSKAN,
+  STATUS_AKHIR=ditolak, TERISI=0, PEMBIMBING_AKTIF_DOSEN=0.
+- tolak-vs-setujui (3 round): 1 sukses (setujui) + 1 SUDAH_DIPUTUSKAN,
+  STATUS_AKHIR=disetujui, TERISI=1, PEMBIMBING_AKTIF_DOSEN=1.
+- tolak-vs-tolak (3 round): 1 sukses (tolak) + 1 SUDAH_DIPUTUSKAN,
+  STATUS_AKHIR=ditolak, TERISI=0, PEMBIMBING_AKTIF_DOSEN=0.
+
+Kontrol negatif (varian tanpa cek status setelah lock, setujui vs tolak):
+- Round 1: P1 setujui ok (disetujui) + P2 tolak ok (ditolak) => SUKSES=2,
+  ERROR_CODES=[null,null], STATUS_AKHIR=disetujui, TERISI=1, PEMBIMBING_AKTIF_DOSEN=1.
+  Bukti inkonsistensi Bentuk B: dua keputusan sama-sama sukses (tidak ada 409
+  SUDAH_DIPUTUSKAN). (Bentuk A contoh prompt juga mungkin: status ditolak tapi
+  pembimbing aktif ada dan terisi bertambah.)
+
+Uji mutasi (kode asli, hapus cek status setelah lock pada prosesTolak):
+- 2 FAILED, 3 passed (66 assertions).
+  - tolak-vs-setujui round 1: SUKSES=2 (P1 tolak ok, P2 setujui ok),
+    STATUS_AKHIR=ditolak, TERISI=1, PEMBIMBING_AKTIF_DOSEN=1 (inkonsisten: status
+    ditolak tapi pembimbing aktif ada dan terisi bertambah; kedua keputusan sukses).
+  - tolak-vs-tolak round 1: SUKSES=2 (kedua tolak ok), STATUS_AKHIR=ditolak.
+  - setujui-vs-setujui & setujui-vs-tolak tetap lulus (race: tolak menang duluan
+    tapi setujui masih punya cek status sendiri). Ini menunjukkan mutasi tidak
+    selalu tertangkap oleh kombinasi yang kebetulan "aman".
+- Setelah cek status dikembalikan: 5 passed (112 assertions).
+
+Uji mutasi tambahan (manual, prosesPersetujuan cek status dihapus): 5/5 run
+E-07 FAIL (kombinasi setujui-vs-setujui/setujui-vs-tolak gagal; 2 failed 3 passed
+per run) -> cek status dikembalikan; rg konfirmasi 4 cek `sudahDiputuskan()` ada.
+
+Pengulangan stabilitas: 20/20 PASS (php artisan test --filter=PengajuanConcurrencyE07Test).
+
+Catatan: konkurensi belum dinyatakan selesai (E-07 lulus level service; 6.1c,
+retry deadlock paralel, dan pengujian lewat HTTP masih terbuka).
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 
