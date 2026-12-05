@@ -23,7 +23,22 @@ class PengajuanException extends RuntimeException
 
     public static function tidakBerwenang(): self
     {
-        return new self('Anda tidak berwenang menyetujui pengajuan ini.', 403, 'FORBIDDEN');
+        return new self('Anda tidak berwenang memutuskan pengajuan ini.', 403, 'FORBIDDEN');
+    }
+
+    public static function bukanPemilikPengajuan(): self
+    {
+        return new self('Anda bukan pemilik pengajuan ini.', 403, 'FORBIDDEN');
+    }
+
+    public static function alasanPenolakanWajib(): self
+    {
+        return new self('Alasan penolakan wajib diisi.', 422, 'VALIDATION_ERROR');
+    }
+
+    public static function alasanPembatalanWajib(): self
+    {
+        return new self('Alasan pembatalan wajib diisi.', 422, 'VALIDATION_ERROR');
     }
 
     public static function sudahDiputuskan(): self
@@ -40,6 +55,16 @@ class PengajuanException extends RuntimeException
     {
         return new self(
             'Kuota invariant database terlanggar (CHECK terisi <= kuota).',
+            500,
+            'KUOTA_INVARIAN_TERLANGGAR',
+            $previous,
+        );
+    }
+
+    public static function kuotaInvariantTidakKonsisten(?Throwable $previous = null): self
+    {
+        return new self(
+            'Invarian kuota bimbingan terlanggar.',
             500,
             'KUOTA_INVARIAN_TERLANGGAR',
             $previous,

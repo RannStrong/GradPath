@@ -695,6 +695,127 @@ Hasil:
 - Konkurensi belum dinyatakan selesai (E-07/6.1b, 6.1c, retry deadlock paralel,
   dan pengujian lewat HTTP masih terbuka).
 ============================================================
+[17] 2026-12-05 - TASKS 4.3b: service tolak + batalkan oleh mahasiswa
+============================================================
+
+Prompt (inti):
+Implementasikan TASKS 4.3b di PengajuanService.
+(1) tolak(pengajuanId, aktor, alasan): hanya dosen tujuan atau Kaprodi; alasan
+    wajib (BR-11); hanya dari status diajukan.
+(2) batalkanOlehMahasiswa(pengajuanId, aktor): hanya pemilik pengajuan; hanya
+    dari status diajukan.
+(3) Keduanya tidak mengubah kuota. Satu transaksi, kunci baris pengajuan
+    (lockForUpdate), periksa ulang status setelah dikunci (keputusan kedua
+    -> 409 SUDAH_DIPUTUSKAN), ulangi pengecekan otorisasi setelah kunci.
+    Urutan kunci sesuai RULES.md (hanya pengajuan; tidak menyentuh dosen).
+(4) Feature test fungsional berurutan: sukses, bukan pihak berwenang (403),
+    status bukan diajukan (409), kuota dan pembimbing tidak berubah.
+(5) Uji mutasi: hapus sementara pemeriksaan status setelah pengajuan dikunci,
+    jalankan test -> tunjukkan gagal, kembalikan -> lulus lagi.
+Batasan: tanpa controller/route; tanpa uji konkurensi; jangan nyatakan
+konkurensi selesai.
+
+Perubahan:
+- app/Services/PengajuanService.php
+  - Refactor retry/deadlock ke jalankanTransaksiDenganRetryDeadlock().
+  - Tambah tolak() + prosesTolak(): kunci pengajuan, cek otorisasi ulang setelah
+    kunci, cek status === diajukan setelah kunci, set status=ditolak +
+    alasan_penolakan + diputuskan_oleh/pada. Tidak menyentuh dosens.terisi.
+  - Tambah batalkanOlehMahasiswa() + prosesBatalMahasiswa(): kunci pengajuan,
+    cek pemilik ulang setelah kunci, cek status === diajukan setelah kunci, set
+    status=dibatalkan. Tidak menyentuh dosens.terisi.
+  - Tambah pastikanPemilik().
+- app/Exceptions/PengajuanException.php
+  - tidakBerwenang() digeneralisasi ke "memutuskan pengajuan ini".
+  - Tambah bukanPemilikPengajuan() (403 FORBIDDEN).
+  - Tambah alasanPenolakanWajib() (422 VALIDATION_ERROR).
+- tests/Feature/PengajuanServiceTolakBatalMahasiswaTest.php (baru, 8 test).
+
+Hasil:
+- Test 4.3b: 8 passed (41 assertions).
+- Uji mutasi (pemeriksaan status setelah lock dihapus pada prosesTolak &
+  prosesBatalMahasiswa):
+  -> 2 FAILED, 6 passed:
+     - "tolak ditolak jika status bukan diajukan" gagal: status pengajuan
+       berubah jadi 'ditolak' padahal seharusnya tetap 'disetujui' (keputusan
+       kedua tidak ditolak).
+     - "batal mahasiswa ditolak jika status bukan diajukan" gagal: status
+       berubah jadi 'dibatalkan' padahal seharusnya tetap 'disetujui'.
+  -> Setelah pemeriksaan status dikembalikan: 8 passed (41 assertions).
+- Regression: PengajuanServiceSetujuiTest 8 passed (42 assertions).
+- Full suite: 21 passed (90 assertions).
+
+Verifikasi 3 hal (wajib):
+- Tidak ada baris yang menyentuh dosens.terisi di tolak/batalkan: YA. grep
+  "terisi" di service hanya pada prosesPersetujuan (increment + log 3819).
+- Status diperiksa setelah lockForUpdate, bukan hanya pembacaan awal: YA.
+  prosesTolak/prosesBatalMahasiswa: lockForUpdate() -> pastikanBerwenang/Pemilik
+  -> cek status !== Diajukan -> throw SUDAH_DIPUTUSKAN.
+- Uji mutasi gagal saat pemeriksaan status dihapus: YA (2 test gagal seperti
+  di atas), lalu lulus setelah dikembalikan.
+
+Catatan: konkurensi belum dinyatakan selesai (tanpa uji konkurensi/HTTP).
+============================================================
+[18] 2026-12-05 - TASKS 4.3c: batalkan oleh Kaprodi (pengajuan disetujui)
+============================================================
+
+Prompt (inti):
+Implementasikan TASKS 4.3c di PengajuanService: batalkanOlehKaprodi(pengajuanId,
+aktor, alasan?). Hanya Kaprodi (dosen/mahasiswa 403). Hanya dari status disetujui
+(selain itu 409 SUDAH_DIPUTUSKAN). Satu transaksi dengan urutan kunci dosen ->
+pengajuan -> pembimbing; baca pengajuan tanpa kunci hanya untuk dosen_id; kunci
+dosen; kunci pengajuan lalu periksa ulang status dan otorisasi; kunci pembimbing
+aktif. Kurangi kuota secara atomik dengan UPDATE bersyarat (terisi = terisi - 1
+WHERE id = ? AND terisi > 0) dan periksa jumlah baris; 0 baris = error invarian
+internal (500) + rollback. Nonaktifkan pembimbing (aktif=false, selesai_pada diisi)
+dan ubah status pengajuan menjadi dibatalkan dalam transaksi yang sama. Pakai
+helper retry deadlock yang sudah ada. Test fungsional + uji mutasi status-setelah-
+kunci. Tanpa controller/route, tanpa uji konkurensi, jangan nyatakan konkurensi
+selesai.
+
+Perubahan:
+- app/Services/PengajuanService.php
+  - Tambah batalkanOlehKaprodi(): cek Kaprodi + alasan wajib (BR-13) + baca
+    pengajuan tanpa kunci untuk dosen_id, lalu transaksi retry-deadlock.
+  - Tambah prosesBatalKaprodi(): lock dosen -> lock pengajuan -> cek otorisasi
+    ulang (Kaprodi) + cek status == disetujui -> lock pembimbing aktif -> decrement
+    kuota atomik (where terisi > 0, cek affected rows == 1; 0 => log critical +
+    KUOTA_INVARIAN_TERLANGGAR 500) -> nonaktifkan pembimbing + set pengajuan
+    dibatalkan. Satu transaksi.
+- app/Exceptions/PengajuanException.php
+  - Tambah alasanPembatalanWajib() (422 VALIDATION_ERROR).
+  - Tambah kuotaInvariantTidakKonsisten() (500 KUOTA_INVARIAN_TERLANGGAR).
+- tests/Feature/PengajuanServiceBatalkanKaprodiTest.php (baru, 7 test).
+
+Hasil test (7 passed, 35 assertions):
+- sukses: terisi berkurang 1, pembimbing nonaktif (aktif=false, selesai_pada
+  terisi), status dibatalkan, alasan/pelaku/waktu tercatat.
+- dosen tujuan ditolak 403 FORBIDDEN; kuota/status/pembimbing tidak berubah.
+- mahasiswa ditolak 403 FORBIDDEN.
+- status bukan disetujui (diajukan) ditolak 409 SUDAH_DIPUTUSKAN; kuota tidak
+  berubah.
+- setelah pembatalan: mahasiswa yang sama bisa mengajukan lagi (slot pengajuan
+  aktif terlepas) dan pengajuan baru bisa disetujui (slot pembimbing aktif
+  terlepas); terisi kembali konsisten.
+- rollback penuh jika langkah tengah gagal: event saving pembimbing dipaksa throw
+  setelah decrement; terisi/pengajuan/pembimbing kembali ke keadaan semula.
+- alasan pembatalan kosong ditolak 422 VALIDATION_ERROR.
+
+Uji mutasi (pemeriksaan status setelah lock dihapus pada prosesBatalKaprodi):
+-> 1 FAILED, 6 passed:
+   - "batal kaprodi ditolak jika status bukan disetujui" gagal: expected 409
+     SUDAH_DIPUTUSKAN, actual 500 KUOTA_INVARIAN_TERLANGGAR (tanpa cek status
+     kode lanjut ke lock pembimbing aktif yang tidak ada).
+-> Setelah pemeriksaan status dikembalikan: 7 passed (35 assertions).
+
+Verifikasi pengurangan kuota:
+- Pakai satu UPDATE bersyarat: whereKey(dosen)->where('terisi','>',0)->decrement('terisi')
+  (bukan baca terisi lalu tulis ulang). Jumlah baris diperiksa (!== 1 => log
+  critical + 500 invarian + rollback).
+
+Full suite: 27 passed (139 assertions).
+Catatan: konkurensi belum dinyatakan selesai (tanpa uji konkurensi/HTTP).
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 

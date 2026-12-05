@@ -38,16 +38,110 @@ class PengajuanService
 
         $this->pastikanBerwenang($awal, $aktor);
 
+        return $this->jalankanTransaksiDenganRetryDeadlock(
+            fn (): Pengajuan => $this->prosesPersetujuan($pengajuanId, $aktor),
+        );
+    }
+
+    /**
+     * Tolak pengajuan (hanya dosen tujuan atau Kaprodi).
+     *
+     * Urutan kunci: pengajuan saja (tidak mengubah kuota).
+     * Jangan panggil method ini dari dalam DB::transaction lain.
+     */
+    public function tolak(int $pengajuanId, User $aktor, ?string $alasan): Pengajuan
+    {
+        $alasan = is_string($alasan) ? trim($alasan) : '';
+        if ($alasan === '') {
+            throw PengajuanException::alasanPenolakanWajib();
+        }
+
+        // Pembacaan tanpa kunci hanya untuk 404 dan otorisasi awal.
+        $awal = Pengajuan::query()
+            ->select(['id', 'dosen_id'])
+            ->find($pengajuanId);
+
+        if ($awal === null) {
+            throw PengajuanException::tidakDitemukan();
+        }
+
+        $this->pastikanBerwenang($awal, $aktor);
+
+        return $this->jalankanTransaksiDenganRetryDeadlock(
+            fn (): Pengajuan => $this->prosesTolak($pengajuanId, $aktor, $alasan),
+        );
+    }
+
+    /**
+     * Batalkan pengajuan oleh mahasiswa pemilik (hanya saat diajukan).
+     *
+     * Urutan kunci: pengajuan saja (tidak mengubah kuota).
+     * Jangan panggil method ini dari dalam DB::transaction lain.
+     */
+    public function batalkanOlehMahasiswa(int $pengajuanId, User $aktor): Pengajuan
+    {
+        // Pembacaan tanpa kunci hanya untuk 404 dan otorisasi awal.
+        $awal = Pengajuan::query()
+            ->select(['id', 'mahasiswa_id'])
+            ->find($pengajuanId);
+
+        if ($awal === null) {
+            throw PengajuanException::tidakDitemukan();
+        }
+
+        $this->pastikanPemilik($awal, $aktor);
+
+        return $this->jalankanTransaksiDenganRetryDeadlock(
+            fn (): Pengajuan => $this->prosesBatalMahasiswa($pengajuanId, $aktor),
+        );
+    }
+
+    /**
+     * Batalkan pengajuan yang sudah disetujui (hanya Kaprodi).
+     *
+     * Urutan kunci: dosen -> pengajuan -> pembimbing.
+     * Kuota dikurangi secara atomik (terisi - 1) dan pembimbing dinonaktifkan
+     * dalam transaksi yang sama. Jangan panggil dari dalam DB::transaction lain.
+     */
+    public function batalkanOlehKaprodi(int $pengajuanId, User $aktor, ?string $alasan = null): Pengajuan
+    {
+        if (! $aktor->isKaprodi()) {
+            throw PengajuanException::tidakBerwenang();
+        }
+
+        $alasan = is_string($alasan) ? trim($alasan) : '';
+        if ($alasan === '') {
+            throw PengajuanException::alasanPembatalanWajib();
+        }
+
+        // Pembacaan tanpa kunci hanya untuk 404 dan memperoleh dosen_id.
+        $awal = Pengajuan::query()
+            ->select(['id', 'dosen_id'])
+            ->find($pengajuanId);
+
+        if ($awal === null) {
+            throw PengajuanException::tidakDitemukan();
+        }
+
+        return $this->jalankanTransaksiDenganRetryDeadlock(
+            fn (): Pengajuan => $this->prosesBatalKaprodi($pengajuanId, $aktor, $alasan),
+        );
+    }
+
+    /**
+     * @template T
+     * @param callable():T $operasi
+     * @return T
+     */
+    private function jalankanTransaksiDenganRetryDeadlock(callable $operasi): mixed
+    {
         $percobaan = 0;
 
         while (true) {
             $percobaan++;
 
             try {
-                return DB::transaction(
-                    fn (): Pengajuan => $this->prosesPersetujuan($pengajuanId, $aktor),
-                    1,
-                );
+                return DB::transaction($operasi, 1);
             } catch (Throwable $e) {
                 if ($this->adalahDeadlock($e)) {
                     if ($percobaan >= self::MAKS_PERCOBAAN) {
@@ -150,6 +244,142 @@ class PengajuanService
         return $pengajuan->refresh();
     }
 
+    private function prosesBatalKaprodi(int $pengajuanId, User $aktor, string $alasan): Pengajuan
+    {
+        // Pembacaan tanpa kunci hanya untuk memperoleh dosen_id.
+        $petunjuk = Pengajuan::query()
+            ->select(['id', 'dosen_id'])
+            ->findOrFail($pengajuanId);
+
+        // Kunci 1: dosen.
+        $dosen = Dosen::query()
+            ->whereKey($petunjuk->dosen_id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Kunci 2: pengajuan.
+        $pengajuan = Pengajuan::query()
+            ->whereKey($pengajuanId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Periksa ulang otorisasi setelah baris pengajuan dikunci.
+        if (! $aktor->isKaprodi()) {
+            throw PengajuanException::tidakBerwenang();
+        }
+
+        if ($pengajuan->status !== StatusPengajuan::Disetujui) {
+            throw PengajuanException::sudahDiputuskan();
+        }
+
+        if ((int) $pengajuan->dosen_id !== (int) $dosen->id) {
+            Log::critical('Invarian pembatalan Kaprodi: dosen pengajuan tidak konsisten.', [
+                'pengajuan_id' => $pengajuan->id,
+                'dosen_id_pengajuan' => $pengajuan->dosen_id,
+                'dosen_id_kunci' => $dosen->id,
+            ]);
+
+            throw PengajuanException::kuotaInvariantTidakKonsisten();
+        }
+
+        // Kunci 3: pembimbing aktif.
+        $pembimbing = Pembimbing::query()
+            ->where('pengajuan_id', $pengajuan->id)
+            ->where('aktif', true)
+            ->lockForUpdate()
+            ->first();
+
+        if ($pembimbing === null) {
+            Log::critical('Invarian pembatalan Kaprodi: pembimbing aktif tidak ditemukan.', [
+                'pengajuan_id' => $pengajuan->id,
+                'dosen_id' => $dosen->id,
+            ]);
+
+            throw PengajuanException::kuotaInvariantTidakKonsisten();
+        }
+
+        // Kurangi kuota secara atomik (satu UPDATE bersyarat, cek affected rows).
+        $affected = Dosen::query()
+            ->whereKey($dosen->id)
+            ->where('terisi', '>', 0)
+            ->decrement('terisi');
+
+        if ($affected !== 1) {
+            Log::critical('Invarian pembatalan Kaprodi: decrement kuota gagal (terisi tidak konsisten).', [
+                'pengajuan_id' => $pengajuan->id,
+                'dosen_id' => $dosen->id,
+            ]);
+
+            throw PengajuanException::kuotaInvariantTidakKonsisten();
+        }
+
+        // Nonaktifkan pembimbing.
+        $pembimbing->forceFill([
+            'aktif' => false,
+            'selesai_pada' => now(),
+        ])->save();
+
+        // Ubah status pengajuan menjadi dibatalkan.
+        $pengajuan->forceFill([
+            'status' => StatusPengajuan::Dibatalkan,
+            'alasan_penolakan' => $alasan,
+            'diputuskan_oleh' => $aktor->id,
+            'diputuskan_pada' => now(),
+        ])->save();
+
+        return $pengajuan->refresh();
+    }
+
+    private function prosesTolak(int $pengajuanId, User $aktor, string $alasan): Pengajuan
+    {
+        // Kunci pengajuan (satu-satunya kunci; tidak mengubah kuota).
+        $pengajuan = Pengajuan::query()
+            ->whereKey($pengajuanId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Periksa ulang otorisasi setelah baris pengajuan dikunci.
+        $this->pastikanBerwenang($pengajuan, $aktor);
+
+        if ($pengajuan->status !== StatusPengajuan::Diajukan) {
+            throw PengajuanException::sudahDiputuskan();
+        }
+
+        $pengajuan->forceFill([
+            'status' => StatusPengajuan::Ditolak,
+            'alasan_penolakan' => $alasan,
+            'diputuskan_oleh' => $aktor->id,
+            'diputuskan_pada' => now(),
+        ])->save();
+
+        return $pengajuan->refresh();
+    }
+
+    private function prosesBatalMahasiswa(int $pengajuanId, User $aktor): Pengajuan
+    {
+        // Kunci pengajuan (satu-satunya kunci; tidak mengubah kuota).
+        $pengajuan = Pengajuan::query()
+            ->whereKey($pengajuanId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Periksa ulang otorisasi setelah baris pengajuan dikunci.
+        $this->pastikanPemilik($pengajuan, $aktor);
+
+        if ($pengajuan->status !== StatusPengajuan::Diajukan) {
+            throw PengajuanException::sudahDiputuskan();
+        }
+
+        $pengajuan->forceFill([
+            'status' => StatusPengajuan::Dibatalkan,
+            'alasan_penolakan' => null,
+            'diputuskan_oleh' => $aktor->id,
+            'diputuskan_pada' => now(),
+        ])->save();
+
+        return $pengajuan->refresh();
+    }
+
     private function pastikanBerwenang(Pengajuan $pengajuan, User $aktor): void
     {
         if ($aktor->isKaprodi()) {
@@ -160,6 +390,13 @@ class PengajuanService
             || $aktor->dosen === null
             || (int) $aktor->dosen->id !== (int) $pengajuan->dosen_id) {
             throw PengajuanException::tidakBerwenang();
+        }
+    }
+
+    private function pastikanPemilik(Pengajuan $pengajuan, User $aktor): void
+    {
+        if ((int) $pengajuan->mahasiswa_id !== (int) $aktor->id) {
+            throw PengajuanException::bukanPemilikPengajuan();
         }
     }
 
