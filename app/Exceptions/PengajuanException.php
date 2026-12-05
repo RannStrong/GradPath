@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Exceptions;
+
+use RuntimeException;
+use Throwable;
+
+class PengajuanException extends RuntimeException
+{
+    public function __construct(
+        string $message,
+        public readonly int $status,
+        public readonly string $errorCode,
+        ?Throwable $previous = null,
+    ) {
+        parent::__construct($message, 0, $previous);
+    }
+
+    public static function tidakDitemukan(): self
+    {
+        return new self('Pengajuan tidak ditemukan.', 404, 'NOT_FOUND');
+    }
+
+    public static function tidakBerwenang(): self
+    {
+        return new self('Anda tidak berwenang menyetujui pengajuan ini.', 403, 'FORBIDDEN');
+    }
+
+    public static function sudahDiputuskan(): self
+    {
+        return new self('Pengajuan sudah diputuskan.', 409, 'SUDAH_DIPUTUSKAN');
+    }
+
+    public static function kuotaPenuh(?Throwable $previous = null): self
+    {
+        return new self('Kuota dosen sudah penuh.', 409, 'KUOTA_PENUH', $previous);
+    }
+
+    public static function kuotaInvariantTerlanggar(?Throwable $previous = null): self
+    {
+        return new self(
+            'Kuota invariant database terlanggar (CHECK terisi <= kuota).',
+            500,
+            'KUOTA_INVARIAN_TERLANGGAR',
+            $previous,
+        );
+    }
+
+    public static function konflikPembimbing(?Throwable $previous = null): self
+    {
+        return new self(
+            'Pembimbing aktif untuk mahasiswa ini sudah ada.',
+            409,
+            'KONFLIK_PEMBIMBING',
+            $previous,
+        );
+    }
+
+    public static function konflikSementara(?Throwable $previous = null): self
+    {
+        return new self(
+            'Terjadi konflik sementara. Silakan muat ulang.',
+            409,
+            'KONFLIK_SEMENTARA',
+            $previous,
+        );
+    }
+
+    public static function dataTidakKonsisten(): self
+    {
+        return new self('Data pengajuan tidak konsisten.', 500, 'INTERNAL_ERROR');
+    }
+}

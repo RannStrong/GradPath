@@ -11,7 +11,7 @@ Papan tugas untuk memandu eksekusi AI. Kerjakan **satu tugas per prompt**, urut 
 5. Jangan memasukkan password, `APP_KEY`, atau isi `.env` ke kode maupun `prompt.txt`.
 6. Setelah tugas selesai, jelaskan apa yang diubah dan cara mengujinya.
 
-Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
+Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku.
 
 ---
 
@@ -19,7 +19,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 
 - [x] 1.1 Buat `prompt.txt` di root repo (format: tanggal, tujuan, prompt, hasil).
 - [x] 1.2 Tentukan aktor: Mahasiswa, Dosen, Kaprodi.
-- [x] 1.3 Tentukan aturan bisnis: kuota maksimal 5 per dosen, satu mahasiswa hanya satu pembimbing aktif, status pengajuan (diajukan, disetujui, ditolak).
+- [x] 1.3 Tentukan aturan bisnis: kuota maksimal 5 per dosen, satu mahasiswa hanya satu pembimbing aktif, status pengajuan (diajukan, disetujui, ditolak, dibatalkan).
 - [x] 1.4 Tulis `REQUIREMENTS.md` (fitur, aturan bisnis, skenario normal dan skenario ekstrem). *Selesai: mencakup aktor/hak akses, fitur, aturan bisnis, siklus status, skenario normal, skenario ekstrem, serta keputusan penyetuju dan pembatalan.*
 
 ## Tahap 2 — Perancangan (Hari 1–2)
@@ -32,14 +32,16 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 ## Tahap 3 — Audit proyek yang ada (Hari 2)
 
 - [x] 3.1 Buat branch Git baru sebelum mengubah apa pun. *(branch `feat/tahap-1-3-dokumentasi`)*
-- [ ] 3.2 Tinjau controller/service alokasi dosen: apakah masih pola cek lalu simpan tanpa transaksi? *N/A — repo dibangun dari nol dan belum ada kode alokasi untuk diaudit. Pola cek-lalu-simpan dicatat sebagai risiko desain, bukan temuan audit.*
-- [ ] 3.3 Catat celah race condition yang ditemukan di `prompt.txt` dan `ARCHITECTURE.md`. *Sudah dicatat sebagai "Risiko Desain (Belum Diverifikasi)" di `prompt.txt`; bagian `ARCHITECTURE.md` belum dibuat.*
+- [-] 3.2 Tinjau controller/service alokasi dosen: apakah masih pola cek lalu simpan tanpa transaksi? *Tidak berlaku — repo dibangun dari nol dan belum ada kode alokasi untuk diaudit. Pola cek-lalu-simpan dicatat sebagai risiko desain, bukan temuan audit.*
+- [ ] 3.3 Catat celah race condition yang ditemukan di `prompt.txt` dan `ARCHITECTURE.md`. *`prompt.txt` sudah mencatat "Risiko Desain (Belum Diverifikasi)". `ARCHITECTURE.md` sudah ada dan memuat catatan konkurensi belum selesai/belum diuji, tetapi belum ada bagian berlabel "Risiko Desain (Belum Diverifikasi)"; centang setelah label/catatan risiko desain eksplisit ditambahkan di `ARCHITECTURE.md`.*
 
 ## Tahap 4 — Backend (Hari 2–4)
 
 - [x] 4.1 Migrasi: tambahkan kolom `kuota` dan `terisi` pada dosen, constraint `CHECK (terisi <= kuota)` (MySQL 8). *Terverifikasi: update `terisi = 6` saat `kuota = 5` ditolak `ERROR 3819`.*
 - [x] 4.2 Tambahkan constraint unik agar satu mahasiswa tidak punya lebih dari satu pengajuan aktif. *Terverifikasi: insert pengajuan aktif kedua ditolak `ERROR 1062`; pembimbing aktif juga unik per mahasiswa.*
-- [ ] 4.3 Implementasi alokasi dalam satu transaksi: kunci baris dosen, cek kuota, tambah `terisi`, simpan pengajuan.
+- [x] 4.3 Implementasi alokasi dalam satu transaksi: kunci baris dosen, cek kuota, tambah `terisi`, simpan pengajuan. *`PengajuanService::setujui` dalam `DB::transaction`, kunci dosen -> pengajuan, update atomik `terisi = terisi + 1 WHERE id = ? AND terisi < kuota`, rollback jika 0 baris. 7 feature test fungsional lulus (35 assertion). Retry deadlock 1213 belum diuji; konkurensi belum dinyatakan selesai.*
+- [ ] 4.3b Service tolak dan batalkan oleh mahasiswa (pengajuan diajukan, tidak mengubah kuota).
+- [ ] 4.3c Pembatalan oleh Kaprodi atas pengajuan disetujui (`terisi` berkurang 1 dan pembimbing dinonaktifkan dalam satu transaksi, urutan kunci dosen, pengajuan, pembimbing).
 - [ ] 4.4 Endpoint REST API (JSON): daftar dosen beserta sisa kuota, ajukan bimbingan, setujui/tolak, lihat status.
 - [ ] 4.5 Penanganan error yang jelas: kuota penuh (HTTP 409), data tidak valid (422), tidak berwenang (403).
 - [ ] 4.6 Autentikasi dan otorisasi per peran.
@@ -53,7 +55,9 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai.
 
 ## Tahap 6 — Pengujian (Hari 5–6)
 
-- [ ] 6.1 **Uji konkurensi (inti demo):** dosen kuota 5 dengan 4 terisi, kirim 3 request bersamaan. Hasil benar: 1 sukses, 2 ditolak, `terisi` tetap 5.
+- [x] 6.1 **Uji konkurensi (inti demo):** dosen kuota 5 dengan 4 terisi, kirim 3 request bersamaan (proses paralel nyata, data di-commit ke `gradpath_test`). Hasil benar: 1 sukses, 2 ditolak, `terisi` tetap 5. Wajib ada kontrol negatif (varian salah harus terbukti melanggar kuota) dan uji mutasi `whereColumn`. *Lulus level service (belum lewat HTTP). 20/20 run lulus (`PengajuanConcurrencyE01Test`: 2 passed / 19 assertions per run). Kontrol negatif + uji mutasi whereColumn lulus.*
+- [ ] 6.1b Uji E-07: dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan.
+- [ ] 6.1c Uji persetujuan bersamaan dengan pembatalan (risiko deadlock).
 - [ ] 6.2 Edge case: klik ganda, mahasiswa sudah punya pembimbing, dosen tidak ada, kuota sudah penuh sejak awal.
 - [ ] 6.3 Uji rollback: simulasikan kegagalan di tengah transaksi; kuota tidak boleh berubah.
 - [ ] 6.4 Uji otorisasi antarperan.
