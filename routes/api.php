@@ -21,5 +21,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dosens/{dosen}', [DosenController::class, 'show']);
 
     Route::get('/pengajuans', [PengajuanController::class, 'index']);
+    Route::post('/pengajuans', [PengajuanController::class, 'store']);
     Route::get('/pengajuans/{pengajuan}', [PengajuanController::class, 'show']);
+    Route::post('/pengajuans/{pengajuan}/setujui', [PengajuanController::class, 'setujui']);
+    Route::post('/pengajuans/{pengajuan}/tolak', [PengajuanController::class, 'tolak']);
+    Route::post('/pengajuans/{pengajuan}/batalkan', [PengajuanController::class, 'batalkan']);
+    Route::post('/pengajuans/{pengajuan}/batalkan-persetujuan', [PengajuanController::class, 'batalkanPersetujuan']);
 });

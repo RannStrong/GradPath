@@ -914,6 +914,32 @@ Hasil: PengajuanReadTest 10 passed (55 assertions). Full suite 50 passed (356 as
 
 Catatan: belum ada endpoint tulis (4.4b) / UI. Konkurensi belum dinyatakan selesai (E-01/E-07 baru level service).
 ============================================================
+[22] 2026-12-06 - TASKS 4.4b: endpoint tulis pengajuan (ajukan/setujui/tolak/batalkan)
+============================================================
+
+Prompt (inti): Implementasikan 4.4b endpoint tulis (plural, konsisten). POST /api/pengajuans (mahasiswa) ajukan; POST /api/pengajuans/{id}/setujui; /tolak (alasan wajib); /batalkan (mahasiswa pemilik); /batalkan-persetujuan (kaprodi, alasan wajib). Tambah PengajuanService::ajukan(). E-05: ajukan ke dosen penuh TETAP diizinkan; penolakan kuota saat persetujuan. 1062 pengajuan aktif ganda -> 409 PENGAJUAN_AKTIF_SUDAH_ADA (klik ganda tidak 500). Dosen tidak ada: 422 (FormRequest exists) / 404 di service. Controller tipis (tidak sentuh terisi/kuota), FormRequest, policy gate awal, respons {data,meta.request_id}, error via handler.
+
+Perubahan:
+- app/Services/PengajuanService.php: tambah ajukan() (tanpa lock kuota, tanpa ubah terisi; cek dosen ada; guard pembimbing aktif; 1062 -> PENGAJUAN_AKTIF_SUDAH_ADA).
+- app/Exceptions/PengajuanException.php: tambah dosenTidakDitemukan(), pengajuanAktifSudahAda().
+- app/Http/Controllers/Api/PengajuanController.php: store/setujui/tolak/batalkan/batalkanPersetujuan (delegasi ke service).
+- app/Http/Requests/Api/AjukanPengajuanRequest.php, TolakPengajuanRequest.php, BatalkanPersetujuanRequest.php (baru).
+- routes/api.php: 5 route tulis.
+- ARCHITECTURE.md: endpoint diselaraskan plural + batalkan-persetujuan terpisah.
+- tests/Feature/Api/PengajuanWriteTest.php (baru, 17 test).
+- TASKS.md: 4.4b [x].
+
+Bukti/cek:
+- php artisan test --filter=PengajuanWriteTest => 17 passed (49 assertions).
+- php artisan test (full) => 67 passed (405 assertions).
+- rg "terisi" app/Http => hanya DosenResource (baca tampil) dan DosenController filter tersedia (whereColumn, read-only); tidak ada update/hitung kuota.
+- Endpoint keputusan semua memanggil PengajuanService (rg setujui/tolak/batalkanOleh*/ajukan di controller).
+- Pengajuan ke dosen penuh: 201 dibuat, persetujuan 409 KUOTA_PENUH (test lulus).
+
+Pemeriksaan tambahan (sebelum commit): (a) mahasiswa_id tidak diterima dari input; identitas dari token; test body mahasiswa_id diabaikan. (b) dokumen_path dihapus dari input ajukan() (belum ada fitur upload; kolom skema tetap ada). (c) test mahasiswa dengan pengajuan disetujui mengajukan lagi -> 409 kode aplikasi (bukan 500).
+
+Catatan: tanpa UI/klien, tanpa uji konkurensi baru. Konkurensi BELUM dinyatakan selesai.
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 

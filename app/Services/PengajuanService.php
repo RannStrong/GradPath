@@ -97,6 +97,52 @@ class PengajuanService
     }
 
     /**
+     * Ajukan bimbingan baru (mahasiswa).
+     *
+     * Tidak mengunci/mengubah kuota dosen. Pengajuan ke dosen penuh tetap
+     * diizinkan (E-05/BR-04); penolakan kuota terjadi saat persetujuan.
+     */
+    public function ajukan(User $mahasiswa, int $dosenId, string $judul, string $deskripsi): Pengajuan
+    {
+        if (! $mahasiswa->isMahasiswa()) {
+            throw PengajuanException::tidakBerwenang();
+        }
+
+        $dosen = Dosen::query()->select('id')->find($dosenId);
+        if ($dosen === null) {
+            throw PengajuanException::dosenTidakDitemukan();
+        }
+
+        // Guard ramah: jika sudah punya pembimbing aktif, tolak jelas (invarian juga dijaga constraint).
+        $sudahPunyaPembimbingAktif = Pembimbing::query()
+            ->where('mahasiswa_id', $mahasiswa->id)
+            ->where('aktif', true)
+            ->exists();
+        if ($sudahPunyaPembimbingAktif) {
+            throw PengajuanException::konflikPembimbing();
+        }
+
+        try {
+            $pengajuan = Pengajuan::query()->create([
+                'mahasiswa_id' => $mahasiswa->id,
+                'dosen_id' => $dosen->id,
+                'judul' => $judul,
+                'deskripsi' => $deskripsi,
+                'status' => StatusPengajuan::Diajukan,
+            ]);
+        } catch (QueryException $e) {
+            // Double-click / balapan: unique pengajuan aktif (1062) -> 409.
+            if ($this->adalahDuplikat($e)) {
+                throw PengajuanException::pengajuanAktifSudahAda($e);
+            }
+
+            throw $e;
+        }
+
+        return $pengajuan->refresh();
+    }
+
+    /**
      * Batalkan pengajuan yang sudah disetujui (hanya Kaprodi).
      *
      * Urutan kunci: dosen -> pengajuan -> pembimbing.
@@ -441,6 +487,18 @@ class PengajuanService
     private function adalahDuplikat(QueryException $e): bool
     {
         return (int) ($e->errorInfo[1] ?? 0) === 1062;
+    }
+
+    private function adalahDuplikatPengajuanAktif(QueryException $e): bool
+    {
+        if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
+            return false;
+        }
+
+        $message = $e->getMessage();
+
+        return str_contains($message, 'pengajuans_mahasiswa_aktif_unique')
+            || str_contains($message, 'mahasiswa_aktif_id');
     }
 
     /**
