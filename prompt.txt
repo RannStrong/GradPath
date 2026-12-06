@@ -875,6 +875,24 @@ Pengulangan stabilitas: 20/20 PASS (php artisan test --filter=PengajuanConcurren
 Catatan: konkurensi belum dinyatakan selesai (E-07 lulus level service; 6.1c,
 retry deadlock paralel, dan pengujian lewat HTTP masih terbuka).
 ============================================================
+[20] 2026-12-05 - TASKS 4.6: Autentikasi Sanctum, middleware peran, policy, handler error
+============================================================
+
+Prompt (inti): Implementasikan 4.6 (autentikasi/otorisasi) + kerangka API. Sanctum login/logout/me; format respons {data,meta} / {message,code,errors?,request_id}; middleware peran mahasiswa/dosen/kaprodi; Policy pengajuan gate awal; handler petakan PengajuanException + error API (request_id, tanpa bocor SQL). Test HTTP login sukses/gagal 401, tanpa token 401, lintas peran 403. Tanpa endpoint pengajuan.
+
+Perubahan:
+- app/Http/Controllers/Api/AuthController.php (baru): login/logout/me.
+- app/Http/Middleware/EnsureRole.php (baru): gate role.
+- app/Policies/PengajuanPolicy.php (baru): view/create/decide/cancel gate awal (validasi final tetap di service).
+- app/Providers/AuthServiceProvider.php: daftar policy Pengajuan.
+- app/Http/Kernel.php: alias middleware role.
+- app/Exceptions/Handler.php: mapping JSON API (PengajuanException, 422, 401, 403, 404, 429, QueryException->500 INTERNAL_ERROR tanpa bocor SQL, fallback 500) + request_id.
+- routes/api.php: POST /login + auth:sanctum (POST /logout, GET /me).
+- tests/Feature/Api/AuthTest.php (baru, 8 test).
+
+Hasil: AuthTest 8 passed (50 assertions). Full suite 40 passed (301 assertions).
+Catatan: endpoint pengajuan belum dibuat. Konkurensi belum dinyatakan selesai.
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 

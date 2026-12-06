@@ -66,6 +66,7 @@ Tanggung jawab:
   otomatis.
 - Tidak menyimpan password, tidak mengakses database, dan tidak menghitung
   kuota sebagai dasar keputusan.
+- Token API disimpan di `sessionStorage` (cukup untuk tugas ini; hilang saat tab ditutup), bukan di cookie yang dapat diakses skrip lain tanpa kebutuhan.
 
 Klien yang direncanakan: halaman Blade sebagai shell dan JavaScript untuk
 memanggil API. Jika nanti diganti SPA, kontrak API tetap sama.
