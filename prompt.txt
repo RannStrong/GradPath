@@ -893,6 +893,27 @@ Perubahan:
 Hasil: AuthTest 8 passed (50 assertions). Full suite 40 passed (301 assertions).
 Catatan: endpoint pengajuan belum dibuat. Konkurensi belum dinyatakan selesai.
 ============================================================
+[21] 2026-12-05 - TASKS 4.4 (baca) + DemoSeeder + endpoint read-only
+============================================================
+
+Prompt (inti): Implementasikan 4.4 bagian baca + DemoSeeder. GET /api/dosens (nama,kuota,terisi,sisa_kuota; kolom skema saja). GET /api/pengajuans scoped per peran (mahasiswa milik sendiri aktif+riwayat; dosen hanya yang ditujukan kepadanya; kaprodi semua + filter ?status=&q=). GET /api/pengajuans/{id} lewat PengajuanPolicy::view. API Resource + eager loading + paginasi. DemoSeeder: 1 kaprodi; Dr. Hendra kuota 5 terisi 4 aktif; Dr. Ratna kuota 5 terisi 5 aktif; Nadia & Gilang pengajuan diajukan ke Dr. Hendra; dosen lain terisi bervariasi; terisi = jumlah pembimbing aktif. Password demo sederhana/palsu, akun ditulis di README. Test HTTP: pembatasan peran, dosen A tidak bisa lihat pengajuan dosen B (index+show), mahasiswa tidak bisa lihat milik orang lain, filter, 401. Tanpa endpoint tulis/UI. Jangan klaim konkurensi selesai.
+
+Keputusan (untuk 4.4b tulis): pengajuan ke dosen yang kuotanya penuh TETAP DIIZINKAN dibuat sebagai diajukan (BR-04/E-05: pengajuan diajukan tidak memesan kuota). Penolakan kuota penuh terjadi saat PERSETUJUAN (409 KUOTA_PENUH, BR-07). UI boleh nonaktifkan tombol ajukan sebagai UX, tapi server tidak menolak create hanya karena penuh.
+
+Perubahan:
+- app/Http/Controllers/Api/DosenController.php (baru): index/show.
+- app/Http/Controllers/Api/PengajuanController.php (baru): index scoped per peran + filter status/q (kaprodi), show dengan authorize('view').
+- app/Http/Resources/DosenResource.php (baru).
+- app/Http/Resources/PengajuanResource.php (baru): alasan_penolakan diekspos sebagai lasan.
+- routes/api.php: GET /api/dosens, /api/dosens/{dosen}, /api/pengajuans, /api/pengajuans/{pengajuan} (auth:sanctum).
+- database/seeders/DemoSeeder.php: data demo sesuai spesifikasi (idempotent, terisi sinkron).
+- README.md: akun demo + status diperbarui.
+- tests/Feature/Api/PengajuanReadTest.php (baru, 10 test).
+
+Hasil: PengajuanReadTest 10 passed (55 assertions). Full suite 50 passed (356 assertions).
+
+Catatan: belum ada endpoint tulis (4.4b) / UI. Konkurensi belum dinyatakan selesai (E-01/E-07 baru level service).
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 

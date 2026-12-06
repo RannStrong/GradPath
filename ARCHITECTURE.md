@@ -244,27 +244,27 @@ Konvensi:
 | POST | `/api/login` | Publik | 200 | 401, 422 |
 | POST | `/api/logout` | Semua yang login | 204 | 401 |
 | GET | `/api/me` | Semua yang login | 200 | 401 |
-| GET | `/api/dosen` | Semua yang login | 200 | 401 |
-| GET | `/api/dosen/{id}` | Semua yang login | 200 | 401, 404 |
-| PATCH | `/api/dosen/{id}/kuota` | Kaprodi | 200 | 401, 403, 404, 409, 422 |
-| GET | `/api/pengajuan` | Semua yang login, scope per peran | 200 | 401, 403 |
-| POST | `/api/pengajuan` | Mahasiswa | 201 | 401, 403, 409, 422 |
-| GET | `/api/pengajuan/{id}` | Pemilik, dosen tujuan, atau Kaprodi | 200 | 401, 403, 404 |
-| POST | `/api/pengajuan/{id}/setujui` | Dosen tujuan atau Kaprodi | 200 | 401, 403, 404, 409 |
-| POST | `/api/pengajuan/{id}/tolak` | Dosen tujuan atau Kaprodi | 200 | 401, 403, 404, 409, 422 |
-| POST | `/api/pengajuan/{id}/batalkan` | Mahasiswa pemilik (diajukan) atau Kaprodi (disetujui) | 200 | 401, 403, 404, 409, 422 |
-| GET | `/api/pembimbing` | Semua yang login, scope per peran | 200 | 401, 403 |
+| GET | `/api/dosens` | Semua yang login | 200 | 401 |
+| GET | `/api/dosens/{id}` | Semua yang login | 200 | 401, 404 |
+| PATCH | `/api/dosens/{id}/kuota` | Kaprodi | 200 | 401, 403, 404, 409, 422 |
+| GET | `/api/pengajuans` | Semua yang login, scope per peran | 200 | 401, 403 |
+| POST | `/api/pengajuans` | Mahasiswa | 201 | 401, 403, 409, 422 |
+| GET | `/api/pengajuans/{id}` | Pemilik, dosen tujuan, atau Kaprodi | 200 | 401, 403, 404 |
+| POST | `/api/pengajuans/{id}/setujui` | Dosen tujuan atau Kaprodi | 200 | 401, 403, 404, 409 |
+| POST | `/api/pengajuans/{id}/tolak` | Dosen tujuan atau Kaprodi | 200 | 401, 403, 404, 409, 422 |
+| POST | `/api/pengajuans/{id}/batalkan` | Mahasiswa pemilik (diajukan) | 200 | 401, 403, 404, 409, 422 |
+| POST | `/api/pengajuans/{id}/batalkan-persetujuan` | Kaprodi (disetujui, alasan wajib) | 200 | 401, 403, 404, 409, 422 |
+| GET | `/api/pembimbings` | Semua yang login, scope per peran | 200 | 401, 403 |
 
 Catatan endpoint:
 
-- `GET /api/dosen` mendukung filter `tersedia=1` untuk dosen dengan sisa kuota.
-- `GET /api/pengajuan` mendukung filter `status` dan `dosen_id`; hasil tetap
+- `GET /api/dosens` mendukung filter `tersedia=1` untuk dosen dengan sisa kuota.
+- `GET /api/pengajuans` mendukung filter `status` dan `q` (kaprodi); hasil tetap
   dibatasi oleh peran peminta.
-- `POST /api/pengajuan` hanya menerima satu pengajuan aktif per mahasiswa.
-- `POST /api/pengajuan/{id}/tolak` mewajibkan alasan.
-- `POST /api/pengajuan/{id}/batalkan` mewajibkan alasan hanya untuk pembatalan
-  oleh Kaprodi atas pengajuan yang sudah disetujui.
-- `PATCH /api/dosen/{id}/kuota` menolak kuota yang lebih kecil dari `terisi`.
+- `POST /api/pengajuans` hanya menerima satu pengajuan aktif per mahasiswa.
+- `POST /api/pengajuans/{id}/tolak` mewajibkan alasan.
+- `POST /api/pengajuans/{id}/batalkan-persetujuan` (Kaprodi) mewajibkan alasan.
+- `PATCH /api/dosens/{id}/kuota` menolak kuota yang lebih kecil dari `terisi`.
 
 ### 4.2 Kode status
 
@@ -316,7 +316,7 @@ sequenceDiagram
     participant C as Klien
     participant A as API
     participant D as MySQL
-    C->>A: POST /api/pengajuan/{id}/setujui
+    C->>A: POST /api/pengajuans/{id}/setujui
     A->>A: Auth, Policy, validasi
     A->>D: BEGIN
     A->>D: SELECT dosen FOR UPDATE (kunci 1)
