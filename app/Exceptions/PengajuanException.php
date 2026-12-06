@@ -21,6 +21,11 @@ class PengajuanException extends RuntimeException
         return new self('Pengajuan tidak ditemukan.', 404, 'NOT_FOUND');
     }
 
+    public static function dosenTidakDitemukan(): self
+    {
+        return new self('Dosen tidak ditemukan.', 404, 'NOT_FOUND');
+    }
+
     public static function tidakBerwenang(): self
     {
         return new self('Anda tidak berwenang memutuskan pengajuan ini.', 403, 'FORBIDDEN');
@@ -77,6 +82,16 @@ class PengajuanException extends RuntimeException
             'Pembimbing aktif untuk mahasiswa ini sudah ada.',
             409,
             'KONFLIK_PEMBIMBING',
+            $previous,
+        );
+    }
+
+    public static function pengajuanAktifSudahAda(?Throwable $previous = null): self
+    {
+        return new self(
+            'Anda sudah memiliki pengajuan aktif.',
+            409,
+            'PENGAJUAN_AKTIF_SUDAH_ADA',
             $previous,
         );
     }

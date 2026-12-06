@@ -875,6 +875,71 @@ Pengulangan stabilitas: 20/20 PASS (php artisan test --filter=PengajuanConcurren
 Catatan: konkurensi belum dinyatakan selesai (E-07 lulus level service; 6.1c,
 retry deadlock paralel, dan pengujian lewat HTTP masih terbuka).
 ============================================================
+[20] 2026-12-05 - TASKS 4.6: Autentikasi Sanctum, middleware peran, policy, handler error
+============================================================
+
+Prompt (inti): Implementasikan 4.6 (autentikasi/otorisasi) + kerangka API. Sanctum login/logout/me; format respons {data,meta} / {message,code,errors?,request_id}; middleware peran mahasiswa/dosen/kaprodi; Policy pengajuan gate awal; handler petakan PengajuanException + error API (request_id, tanpa bocor SQL). Test HTTP login sukses/gagal 401, tanpa token 401, lintas peran 403. Tanpa endpoint pengajuan.
+
+Perubahan:
+- app/Http/Controllers/Api/AuthController.php (baru): login/logout/me.
+- app/Http/Middleware/EnsureRole.php (baru): gate role.
+- app/Policies/PengajuanPolicy.php (baru): view/create/decide/cancel gate awal (validasi final tetap di service).
+- app/Providers/AuthServiceProvider.php: daftar policy Pengajuan.
+- app/Http/Kernel.php: alias middleware role.
+- app/Exceptions/Handler.php: mapping JSON API (PengajuanException, 422, 401, 403, 404, 429, QueryException->500 INTERNAL_ERROR tanpa bocor SQL, fallback 500) + request_id.
+- routes/api.php: POST /login + auth:sanctum (POST /logout, GET /me).
+- tests/Feature/Api/AuthTest.php (baru, 8 test).
+
+Hasil: AuthTest 8 passed (50 assertions). Full suite 40 passed (301 assertions).
+Catatan: endpoint pengajuan belum dibuat. Konkurensi belum dinyatakan selesai.
+============================================================
+[21] 2026-12-05 - TASKS 4.4 (baca) + DemoSeeder + endpoint read-only
+============================================================
+
+Prompt (inti): Implementasikan 4.4 bagian baca + DemoSeeder. GET /api/dosens (nama,kuota,terisi,sisa_kuota; kolom skema saja). GET /api/pengajuans scoped per peran (mahasiswa milik sendiri aktif+riwayat; dosen hanya yang ditujukan kepadanya; kaprodi semua + filter ?status=&q=). GET /api/pengajuans/{id} lewat PengajuanPolicy::view. API Resource + eager loading + paginasi. DemoSeeder: 1 kaprodi; Dr. Hendra kuota 5 terisi 4 aktif; Dr. Ratna kuota 5 terisi 5 aktif; Nadia & Gilang pengajuan diajukan ke Dr. Hendra; dosen lain terisi bervariasi; terisi = jumlah pembimbing aktif. Password demo sederhana/palsu, akun ditulis di README. Test HTTP: pembatasan peran, dosen A tidak bisa lihat pengajuan dosen B (index+show), mahasiswa tidak bisa lihat milik orang lain, filter, 401. Tanpa endpoint tulis/UI. Jangan klaim konkurensi selesai.
+
+Keputusan (untuk 4.4b tulis): pengajuan ke dosen yang kuotanya penuh TETAP DIIZINKAN dibuat sebagai diajukan (BR-04/E-05: pengajuan diajukan tidak memesan kuota). Penolakan kuota penuh terjadi saat PERSETUJUAN (409 KUOTA_PENUH, BR-07). UI boleh nonaktifkan tombol ajukan sebagai UX, tapi server tidak menolak create hanya karena penuh.
+
+Perubahan:
+- app/Http/Controllers/Api/DosenController.php (baru): index/show.
+- app/Http/Controllers/Api/PengajuanController.php (baru): index scoped per peran + filter status/q (kaprodi), show dengan authorize('view').
+- app/Http/Resources/DosenResource.php (baru).
+- app/Http/Resources/PengajuanResource.php (baru): alasan_penolakan diekspos sebagai lasan.
+- routes/api.php: GET /api/dosens, /api/dosens/{dosen}, /api/pengajuans, /api/pengajuans/{pengajuan} (auth:sanctum).
+- database/seeders/DemoSeeder.php: data demo sesuai spesifikasi (idempotent, terisi sinkron).
+- README.md: akun demo + status diperbarui.
+- tests/Feature/Api/PengajuanReadTest.php (baru, 10 test).
+
+Hasil: PengajuanReadTest 10 passed (55 assertions). Full suite 50 passed (356 assertions).
+
+Catatan: belum ada endpoint tulis (4.4b) / UI. Konkurensi belum dinyatakan selesai (E-01/E-07 baru level service).
+============================================================
+[22] 2026-12-06 - TASKS 4.4b: endpoint tulis pengajuan (ajukan/setujui/tolak/batalkan)
+============================================================
+
+Prompt (inti): Implementasikan 4.4b endpoint tulis (plural, konsisten). POST /api/pengajuans (mahasiswa) ajukan; POST /api/pengajuans/{id}/setujui; /tolak (alasan wajib); /batalkan (mahasiswa pemilik); /batalkan-persetujuan (kaprodi, alasan wajib). Tambah PengajuanService::ajukan(). E-05: ajukan ke dosen penuh TETAP diizinkan; penolakan kuota saat persetujuan. 1062 pengajuan aktif ganda -> 409 PENGAJUAN_AKTIF_SUDAH_ADA (klik ganda tidak 500). Dosen tidak ada: 422 (FormRequest exists) / 404 di service. Controller tipis (tidak sentuh terisi/kuota), FormRequest, policy gate awal, respons {data,meta.request_id}, error via handler.
+
+Perubahan:
+- app/Services/PengajuanService.php: tambah ajukan() (tanpa lock kuota, tanpa ubah terisi; cek dosen ada; guard pembimbing aktif; 1062 -> PENGAJUAN_AKTIF_SUDAH_ADA).
+- app/Exceptions/PengajuanException.php: tambah dosenTidakDitemukan(), pengajuanAktifSudahAda().
+- app/Http/Controllers/Api/PengajuanController.php: store/setujui/tolak/batalkan/batalkanPersetujuan (delegasi ke service).
+- app/Http/Requests/Api/AjukanPengajuanRequest.php, TolakPengajuanRequest.php, BatalkanPersetujuanRequest.php (baru).
+- routes/api.php: 5 route tulis.
+- ARCHITECTURE.md: endpoint diselaraskan plural + batalkan-persetujuan terpisah.
+- tests/Feature/Api/PengajuanWriteTest.php (baru, 17 test).
+- TASKS.md: 4.4b [x].
+
+Bukti/cek:
+- php artisan test --filter=PengajuanWriteTest => 17 passed (49 assertions).
+- php artisan test (full) => 67 passed (405 assertions).
+- rg "terisi" app/Http => hanya DosenResource (baca tampil) dan DosenController filter tersedia (whereColumn, read-only); tidak ada update/hitung kuota.
+- Endpoint keputusan semua memanggil PengajuanService (rg setujui/tolak/batalkanOleh*/ajukan di controller).
+- Pengajuan ke dosen penuh: 201 dibuat, persetujuan 409 KUOTA_PENUH (test lulus).
+
+Pemeriksaan tambahan (sebelum commit): (a) mahasiswa_id tidak diterima dari input; identitas dari token; test body mahasiswa_id diabaikan. (b) dokumen_path dihapus dari input ajukan() (belum ada fitur upload; kolom skema tetap ada). (c) test mahasiswa dengan pengajuan disetujui mengajukan lagi -> 409 kode aplikasi (bukan 500).
+
+Catatan: tanpa UI/klien, tanpa uji konkurensi baru. Konkurensi BELUM dinyatakan selesai.
+============================================================
 RISIKO DESAIN (BELUM DIVERIFIKASI)
 ============================================================
 
