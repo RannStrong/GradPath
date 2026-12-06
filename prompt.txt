@@ -1012,3 +1012,28 @@ Kesimpulan:
 Fondasi database untuk kuota, pengajuan aktif, dan pembimbing aktif sudah
 terbukti bekerja. Ini belum merupakan bukti penyelesaian masalah konkurensi;
 transaksi alokasi dan uji 3 request bersamaan masih harus dikerjakan.
+
+
+---
+Catatan pembersihan client/ (Prompt 1, 2026-05-07):
+- Hapus client/server.ts (mock Express) dan client/metadata.json (metadata AI Studio).
+- client/package.json: ganti nama -> gradpath-client; hapus dependensi tidak dipakai (@google/genai, express, dotenv, esbuild, tsx, @types/express); script dev/build/preview pakai Vite.
+- client/vite.config.ts: hapus define/injeksi GEMINI; tambah proxy /api -> http://localhost:8000 (override via VITE_API_TARGET).
+- client/.env.example: ganti placeholder GEMINI dengan VITE_API_TARGET (tanpa kunci rahasia). Tidak ada file .env dibuat.
+- client/.gitignore: sudah mengabaikan node_modules, dist, .env* (dipastikan).
+- Login: hapus tautan "Pratinjau Komponen & Status UI" dan akun demo palsu; sisakan tombol isi cepat akun demo (nadia/hendra/kaprodi@gradpath.test, password "password" sesuai DemoSeeder/README).
+- Dosen: hapus dropdown "Akun Dosen". Mahasiswa: hapus tab pratinjau Saat Ini/Ditolak/Disetujui.
+- Perbaiki karakter encoding rusak (mojibake em dash/panah/separator) dan simpan ulang file sumber client sebagai UTF-8.
+- Backend tidak diubah; tidak ada lapisan API baru.
+- Verifikasi build: npm install gagal karena disk C: penuh (ENOSPC, 0 byte free) sehingga npm run build belum bisa dijalankan di lingkungan ini.
+
+
+---
+Catatan Prompt 2 (lapisan API + autentikasi client, 2026-05-07):
+- services/api.ts: panggil endpoint Laravel (POST /api/login, POST /api/logout, GET /api/me, GET/POST /api/pengajuans, GET /api/dosens, aksi setujui/tolak/batalkan/batalkan-persetujuan). Authorization: Bearer dari sessionStorage. Baca {data,meta} dan error {message,code,errors?,request_id}; lempar ApiError terstruktur. 401 (sesi/token) -> hapus token + handler balik login.
+- types/gradpath.ts: status lowercase, ID number, objek bertingkat mahasiswa/dosen sesuai PengajuanResource/DosenResource, AuthUser, STATUS_LABEL; field non-skema dihapus.
+- LoginView: login -> simpan token -> GET /api/me -> pilih tampilan dari role /api/me; error API tampil inline.
+- App.tsx: restore sesi via /api/me bila token ada; logout panggil POST /api/logout dulu lalu bersihkan sesi lokal; handler 401. Dashboard belum disambungkan ke data API (aksi stub).
+- mockData.ts dihapus; getFilledCount dihapus; kuota tampil dari terisi/sisa_kuota server (tipe/prop).
+- View/komponen disesuaikan ke tipe baru agar konsisten (tanpa wiring data dashboard).
+- Build: npm run build gagal karena vite tidak ada (node_modules belum terpasang); npm install gagal ENOSPC (disk C: penuh) pada lingkungan ini.
