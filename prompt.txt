@@ -1037,3 +1037,14 @@ Catatan Prompt 2 (lapisan API + autentikasi client, 2026-05-07):
 - mockData.ts dihapus; getFilledCount dihapus; kuota tampil dari terisi/sisa_kuota server (tipe/prop).
 - View/komponen disesuaikan ke tipe baru agar konsisten (tanpa wiring data dashboard).
 - Build: npm run build gagal karena vite tidak ada (node_modules belum terpasang); npm install gagal ENOSPC (disk C: penuh) pada lingkungan ini.
+
+
+---
+Catatan Prompt 3 (sambung MahasiswaView ke API, 2026-05-07):
+- MahasiswaView disambungkan ke API lewat App.tsx (hanya peran mahasiswa): muat GET /api/dosens + GET /api/pengajuans saat halaman dibuka; state loading (skeleton), kosong, dan error+retry.
+- "Pengajuan Saya": kartu pengajuan aktif (diajukan/disetujui) + tombol "Batalkan pengajuan" hanya saat diajukan (POST /api/pengajuans/{id}/batalkan). "Riwayat pengajuan" (ditolak/dibatalkan) menampilkan alasan dari server.
+- Daftar dosen pakai terisi/kuota/sisa_kuota server. Tombol Ajukan nonaktif dengan keterangan "Selesaikan pengajuan aktif terlebih dahulu" saat ada pengajuan aktif. Dosen penuh dinonaktifkan sebagai UX saja (server tetap otoritas; tidak ada blokir logika server-side di klien).
+- Modal Ajukan: field dosen (readonly) + judul + deskripsi; POST /api/pengajuans. Error API (code+message) ditampilkan apa adanya sebagai toast; setelah 409 data dimuat ulang.
+- "per semester" dan field non-skema tidak ada di halaman Mahasiswa.
+- Tidak mengubah backend; tidak memodifikasi client/public.
+- Build: npm run build lulus.

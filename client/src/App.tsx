@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useState } from 'react';
 import type { AuthUser, Dosen, Pengajuan, ToastItem } from './types/gradpath';
-import { ApiError, clearToken, gradpathApi, getToken, setUnauthorizedHandler } from './services/api';
+import { ApiError, clearToken, getToken, gradpathApi, setUnauthorizedHandler } from './services/api';
 import { LoginView } from './components/views/LoginView';
 import { MahasiswaView } from './components/views/MahasiswaView';
 import { DosenView } from './components/views/DosenView';
@@ -14,8 +14,10 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [showUiStates, setShowUiStates] = useState(false);
 
-  const [dosens] = useState<Dosen[]>([]);
-  const [pengajuans] = useState<Pengajuan[]>([]);
+  const [dosens, setDosens] = useState<Dosen[]>([]);
+  const [pengajuans, setPengajuans] = useState<Pengajuan[]>([]);
+  const [mahasiswaLoading, setMahasiswaLoading] = useState(false);
+  const [mahasiswaError, setMahasiswaError] = useState<string | null>(null);
 
   const [inspectRequest, setInspectRequest] = useState<Pengajuan | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -60,6 +62,36 @@ export default function App() {
       .finally(() => setAuthReady(true));
   }, []);
 
+  const loadMahasiswaData = useCallback(async () => {
+    setMahasiswaLoading(true);
+    setMahasiswaError(null);
+    try {
+      const [dosenRes, pengajuanRes] = await Promise.all([
+        gradpathApi.listDosens(),
+        gradpathApi.listPengajuans(),
+      ]);
+      setDosens(dosenRes.data);
+      setPengajuans(pengajuanRes.data);
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Gagal memuat data.';
+      setMahasiswaError(message);
+      addToast({
+        type: 'error',
+        title: 'Gagal memuat data',
+        message,
+        code: err instanceof ApiError ? err.code : undefined,
+      });
+    } finally {
+      setMahasiswaLoading(false);
+    }
+  }, [addToast]);
+
+  useEffect(() => {
+    if (currentUser?.role === 'mahasiswa') {
+      void loadMahasiswaData();
+    }
+  }, [currentUser, loadMahasiswaData]);
+
   const handleLoginSuccess = (user: AuthUser) => {
     setCurrentUser(user);
     setShowUiStates(false);
@@ -69,12 +101,14 @@ export default function App() {
     try {
       await gradpathApi.logout();
     } catch {
-      // Tetap bersihkan sesi lokal agar pengguna bisa keluar.
       clearToken();
     } finally {
       setCurrentUser(null);
       setShowUiStates(false);
       setInspectRequest(null);
+      setDosens([]);
+      setPengajuans([]);
+      setMahasiswaError(null);
     }
   };
 
@@ -82,17 +116,50 @@ export default function App() {
     addToast({ type: 'info', title: 'Belum terhubung', message: 'Aksi dashboard akan dihubungkan pada langkah berikutnya.' });
   };
 
+  const handleSubmitRequest = async (payload: { dosenId: number; judul: string; deskripsi: string }) => {
+    try {
+      await gradpathApi.createPengajuan({
+        dosen_id: payload.dosenId,
+        judul: payload.judul,
+        deskripsi: payload.deskripsi,
+      });
+      addToast({ type: 'success', title: 'Pengajuan terkirim', message: 'Pengajuan bimbingan berhasil dibuat.' });
+      await loadMahasiswaData();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        addToast({ type: 'error', title: 'Pengajuan gagal', message: err.message, code: err.code });
+        if (err.status === 409) {
+          await loadMahasiswaData();
+        }
+      } else {
+        addToast({ type: 'error', title: 'Pengajuan gagal', message: 'Terjadi kesalahan pada jaringan.' });
+      }
+    }
+  };
+
+  const handleCancelRequest = async (requestId: number) => {
+    try {
+      await gradpathApi.batalkanPengajuan(requestId);
+      addToast({ type: 'success', title: 'Pengajuan dibatalkan', message: 'Pengajuan berhasil dibatalkan.' });
+      await loadMahasiswaData();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        addToast({ type: 'error', title: 'Gagal membatalkan', message: err.message, code: err.code });
+        if (err.status === 409) {
+          await loadMahasiswaData();
+        }
+      } else {
+        addToast({ type: 'error', title: 'Gagal membatalkan', message: 'Terjadi kesalahan pada jaringan.' });
+      }
+    }
+  };
+
   if (!authReady) {
     return <div className="min-h-screen bg-[#F5F7FA]" />;
   }
 
   if (showUiStates) {
-    return (
-      <UiStatesView
-        onTriggerToast={addToast}
-        onBack={() => setShowUiStates(false)}
-      />
-    );
+    return <UiStatesView onTriggerToast={addToast} onBack={() => setShowUiStates(false)} />;
   }
 
   if (!currentUser) {
@@ -115,8 +182,11 @@ export default function App() {
           currentUser={currentUser}
           dosens={dosens}
           pengajuans={pengajuans}
-          onSubmitRequest={() => notWired()}
-          onCancelRequest={() => notWired()}
+          isLoading={mahasiswaLoading}
+          error={mahasiswaError}
+          onRetry={() => void loadMahasiswaData()}
+          onSubmitRequest={(payload) => void handleSubmitRequest(payload)}
+          onCancelRequest={(requestId) => void handleCancelRequest(requestId)}
           onOpenUiStates={() => setShowUiStates(true)}
           onLogout={() => void handleLogout()}
         />
