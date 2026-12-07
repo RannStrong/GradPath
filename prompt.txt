@@ -1048,3 +1048,24 @@ Catatan Prompt 3 (sambung MahasiswaView ke API, 2026-05-07):
 - "per semester" dan field non-skema tidak ada di halaman Mahasiswa.
 - Tidak mengubah backend; tidak memodifikasi client/public.
 - Build: npm run build lulus.
+
+
+---
+Catatan Prompt 4 (sambung DosenView ke API, 2026-05-07):
+- DosenView disambungkan (hanya peran dosen): muat GET /api/pengajuans (terscope dosen login) + GET /api/dosens saat buka; kartu kuota pakai terisi/kuota/sisa_kuota dosen login (match dosen_id dari /api/me), tanpa hitung kuota dari daftar pengajuan.
+- "Pengajuan Masuk": kolom mahasiswa/judul/tanggal/status; baris diajukan punya Setujui (modal konfirmasi, POST /api/pengajuans/{id}/setujui) dan Tolak (modal alasan WAJIB, POST /api/pengajuans/{id}/tolak). Baris lain tanpa aksi.
+- "Mahasiswa Bimbingan Saya": dari pengajuan disetujui, tanpa field non-skema.
+- Error API ditampilkan apa adanya (code+message) termasuk 409 KUOTA_PENUH / SUDAH_DIPUTUSKAN. Setelah 409 apa pun dan setelah aksi sukses, pengajuan+kuota dimuat ulang. Tombol Setujui/Tolak/Kirim modal dinonaktifkan saat request berjalan (anti dobel klik).
+- "per semester" dan field non-skema dihapus dari DosenView.
+- MahasiswaView (hanya): "Kuota dosen penuh (UX)." -> "Kuota dosen penuh."; label tanggal riwayat jadi "Ditolak:/Dibatalkan: <tanggal>".
+- Tidak ubah backend/Kaprodi/client/public.
+- Build: npm run build lulus.
+
+
+---
+Catatan Prompt 4b (fix error boundary + TableSkeleton + favicon, 2026-05-07):
+- TableSkeleton.tsx: normalisasi prop columns agar menerima number ATAU string[] (number -> array label generik; array kosong/tidak valid -> default). Mencegah "columns.map is not a function" (DosenView/KaprodiView memanggil columns angka).
+- App.tsx: tambah ErrorBoundary sederhana (console.error + fallback "Terjadi kesalahan saat menampilkan halaman. Muat ulang atau masuk kembali." + tombol Muat ulang), tanpa ubah logika data/aksi.
+- index.html: tambah favicon ke /assets/aistudio/gradpath-icon-logo.png (aset yang sudah dipakai) untuk hilangkan 404 favicon.
+- Tidak ubah backend/logika data-aksi halaman; tidak menyentuh client/public.
+- Build: npm run build lulus.

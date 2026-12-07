@@ -1,5 +1,5 @@
 ﻿import { useMemo, useState } from 'react';
-import { LogOut, Check, X, Users, Calendar } from 'lucide-react';
+import { AlertCircle, Calendar, Check, LogOut, Users, X } from 'lucide-react';
 import type { AuthUser, Dosen, Pengajuan } from '../../types/gradpath';
 import { Card } from '../ui/Card';
 import { QuotaProgress } from '../ui/QuotaProgress';
@@ -12,9 +12,11 @@ interface DosenViewProps {
   currentUser: AuthUser;
   dosen: Dosen | null;
   requests: Pengajuan[];
-  isLoading?: boolean;
-  onApproveRequest: (requestId: number, note: string) => void;
-  onRejectRequest: (requestId: number, note: string) => void;
+  isLoading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onApproveRequest: (requestId: number) => Promise<void>;
+  onRejectRequest: (requestId: number, alasan: string) => Promise<void>;
   onInspectRequest: (request: Pengajuan) => void;
   onOpenUiStates?: () => void;
   onLogout: () => void;
@@ -31,7 +33,9 @@ export function DosenView({
   currentUser,
   dosen,
   requests,
-  isLoading = false,
+  isLoading,
+  error,
+  onRetry,
   onApproveRequest,
   onRejectRequest,
   onInspectRequest,
@@ -40,36 +44,52 @@ export function DosenView({
 }: DosenViewProps) {
   const [approveTarget, setApproveTarget] = useState<Pengajuan | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Pengajuan | null>(null);
-  const [note, setNote] = useState('');
   const [rejectNote, setRejectNote] = useState('');
   const [rejectError, setRejectError] = useState('');
+  const [submitting, setSubmitting] = useState<'approve' | 'reject' | null>(null);
 
-  const dosenRequests = useMemo(() => {
-    if (!dosen) return [];
-    return requests.filter((r) => r.dosen.id === dosen.id);
-  }, [requests, dosen]);
+  const incomingRequests = useMemo(() => requests.filter((r) => r.status === 'diajukan'), [requests]);
+  const approvedStudents = useMemo(() => requests.filter((r) => r.status === 'disetujui'), [requests]);
+  const isQuotaFull = dosen ? dosen.sisa_kuota <= 0 : false;
 
-  const incomingRequests = dosenRequests.filter((r) => r.status === 'diajukan');
-  const approvedStudents = dosenRequests.filter((r) => r.status === 'disetujui');
-  const isQuotaFull = dosen ? dosen.terisi >= dosen.kuota : false;
-
-  const closeApproveModal = () => { setApproveTarget(null); setNote(''); };
-  const closeRejectModal = () => { setRejectTarget(null); setRejectNote(''); setRejectError(''); };
-
-  const confirmApprove = () => {
-    if (!approveTarget) return;
-    onApproveRequest(approveTarget.id, note.trim());
-    closeApproveModal();
+  const closeApproveModal = () => {
+    if (submitting) return;
+    setApproveTarget(null);
   };
 
-  const confirmReject = () => {
-    if (!rejectTarget) return;
+  const closeRejectModal = () => {
+    if (submitting) return;
+    setRejectTarget(null);
+    setRejectNote('');
+    setRejectError('');
+  };
+
+  const confirmApprove = async () => {
+    if (!approveTarget || submitting) return;
+    setSubmitting('approve');
+    try {
+      await onApproveRequest(approveTarget.id);
+      setApproveTarget(null);
+    } finally {
+      setSubmitting(null);
+    }
+  };
+
+  const confirmReject = async () => {
+    if (!rejectTarget || submitting) return;
     if (!rejectNote.trim()) {
       setRejectError('Alasan penolakan wajib diisi.');
       return;
     }
-    onRejectRequest(rejectTarget.id, rejectNote.trim());
-    closeRejectModal();
+    setSubmitting('reject');
+    try {
+      await onRejectRequest(rejectTarget.id, rejectNote.trim());
+      setRejectTarget(null);
+      setRejectNote('');
+      setRejectError('');
+    } finally {
+      setSubmitting(null);
+    }
   };
 
   return (
@@ -100,6 +120,16 @@ export function DosenView({
             <p className="text-sm text-slate-500 mt-0.5">{currentUser.nama}</p>
           </div>
 
+          {error && (
+            <div role="alert" className="flex items-start justify-between gap-3 p-4 rounded-[8px] bg-red-50 border border-red-200 text-sm text-red-700">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+              <button type="button" onClick={onRetry} className="shrink-0 text-sm font-medium text-red-700 underline underline-offset-2">Coba lagi</button>
+            </div>
+          )}
+
           <Card>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
               <div>
@@ -107,7 +137,9 @@ export function DosenView({
                   <span className="font-sans">Kuota bimbingan: </span>
                   {dosen?.terisi ?? 0} / {dosen?.kuota ?? 0}
                 </p>
-                <p className="text-xs text-slate-500 mt-1">Kuota berdasarkan data server.</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Sisa kuota: <span className="font-medium text-slate-700 tabular-nums">{dosen?.sisa_kuota ?? 0}</span>
+                </p>
               </div>
               <div className="shrink-0">
                 {isQuotaFull ? (
@@ -161,10 +193,10 @@ export function DosenView({
                           <td className="px-6 py-4 align-top"><StatusBadge status={req.status} /></td>
                           <td className="px-6 py-4 align-top">
                             <div className="flex items-center justify-end gap-2">
-                              <button type="button" onClick={() => setRejectTarget(req)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-[6px] hover:bg-red-50 transition-colors whitespace-nowrap">
+                              <button type="button" disabled={submitting !== null} onClick={() => { setRejectTarget(req); setRejectNote(''); setRejectError(''); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-[6px] hover:bg-red-50 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
                                 <X className="w-3.5 h-3.5" /> Tolak
                               </button>
-                              <button type="button" onClick={() => setApproveTarget(req)} disabled={isQuotaFull} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0F2A5C] border border-transparent rounded-[6px] hover:bg-[#163774] transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap" title={isQuotaFull ? 'Kuota penuh, tidak dapat menyetujui pengajuan baru.' : undefined}>
+                              <button type="button" disabled={submitting !== null} onClick={() => setApproveTarget(req)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0F2A5C] border border-transparent rounded-[6px] hover:bg-[#163774] transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap">
                                 <Check className="w-3.5 h-3.5" /> Setujui
                               </button>
                             </div>
@@ -180,7 +212,7 @@ export function DosenView({
 
           <section aria-labelledby="section-mahasiswa-bimbingan">
             <div className="mb-4">
-              <h2 id="section-mahasiswa-bimbingan" className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">Daftar Mahasiswa Bimbingan</h2>
+              <h2 id="section-mahasiswa-bimbingan" className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">Mahasiswa Bimbingan Saya</h2>
               <p className="text-sm text-slate-500 mt-0.5">Mahasiswa yang telah disetujui dan tercatat sebagai bimbingan aktif.</p>
             </div>
 
@@ -228,18 +260,37 @@ export function DosenView({
         </div>
       </main>
 
-      <Modal isOpen={approveTarget !== null} onClose={closeApproveModal} title="Setujui Pengajuan Bimbingan" subtitle={approveTarget ? approveTarget.mahasiswa.nama : undefined} footer={<><button type="button" onClick={closeApproveModal} className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-[8px] hover:bg-slate-50 transition-colors whitespace-nowrap">Batal</button><button type="button" onClick={confirmApprove} className="px-4 py-2 text-sm font-medium text-white bg-[#0F2A5C] rounded-[8px] hover:bg-[#163774] transition-colors whitespace-nowrap">Konfirmasi Setujui</button></>}>
-        <div className="space-y-4">
-          <p className="text-sm text-slate-700 leading-relaxed">Anda akan menyetujui pengajuan bimbingan ini. Mahasiswa akan tercatat sebagai bimbingan aktif.</p>
-          <div>
-            <label htmlFor="approve-note" className="block text-xs font-semibold text-slate-700 mb-1.5">Catatan (opsional)</label>
-            <textarea id="approve-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Contoh: Silakan siapkan bab 1 untuk pertemuan pertama." className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-[8px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] transition-colors resize-y" />
-            <p className="mt-1.5 text-[11px] text-slate-500">Catatan ini hanya ditampilkan di UI (belum disimpan ke backend).</p>
-          </div>
-        </div>
+      <Modal
+        isOpen={approveTarget !== null}
+        onClose={closeApproveModal}
+        title="Setujui Pengajuan Bimbingan"
+        subtitle={approveTarget ? approveTarget.mahasiswa.nama : undefined}
+        footer={
+          <>
+            <button type="button" disabled={submitting !== null} onClick={closeApproveModal} className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-[8px] hover:bg-slate-50 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">Batal</button>
+            <button type="button" disabled={submitting !== null} onClick={() => void confirmApprove()} className="px-4 py-2 text-sm font-medium text-white bg-[#0F2A5C] rounded-[8px] hover:bg-[#163774] transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+              {submitting === 'approve' ? 'Memproses...' : 'Konfirmasi Setujui'}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-700 leading-relaxed">Anda akan menyetujui pengajuan bimbingan ini. Mahasiswa akan tercatat sebagai bimbingan aktif.</p>
       </Modal>
 
-      <Modal isOpen={rejectTarget !== null} onClose={closeRejectModal} title="Tolak Pengajuan Bimbingan" subtitle={rejectTarget ? rejectTarget.mahasiswa.nama : undefined} footer={<><button type="button" onClick={closeRejectModal} className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-[8px] hover:bg-slate-50 transition-colors whitespace-nowrap">Batal</button><button type="button" onClick={confirmReject} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-[8px] hover:bg-red-700 transition-colors whitespace-nowrap">Tolak Pengajuan</button></>}>
+      <Modal
+        isOpen={rejectTarget !== null}
+        onClose={closeRejectModal}
+        title="Tolak Pengajuan Bimbingan"
+        subtitle={rejectTarget ? rejectTarget.mahasiswa.nama : undefined}
+        footer={
+          <>
+            <button type="button" disabled={submitting !== null} onClick={closeRejectModal} className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-[8px] hover:bg-slate-50 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">Batal</button>
+            <button type="button" disabled={submitting !== null} onClick={() => void confirmReject()} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-[8px] hover:bg-red-700 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+              {submitting === 'reject' ? 'Memproses...' : 'Tolak Pengajuan'}
+            </button>
+          </>
+        }
+      >
         <div className="space-y-4">
           <p className="text-sm text-slate-700 leading-relaxed">Berikan alasan penolakan agar mahasiswa dapat memahami keputusan ini.</p>
           <div>

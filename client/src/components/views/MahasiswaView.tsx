@@ -220,7 +220,9 @@ export function MahasiswaView({
                             </div>
                             <p className="text-sm text-slate-700 leading-snug">{item.judul}</p>
                           </div>
-                          <p className="text-xs text-slate-500 tabular-nums whitespace-nowrap">{formatDate(item.updated_at || item.created_at)}</p>
+                          <p className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                            {item.status === 'dibatalkan' ? 'Dibatalkan' : 'Ditolak'}: {formatDate(item.updated_at || item.created_at)}
+                          </p>
                         </div>
                         {item.alasan && (
                           <div className="mt-3 p-3 bg-slate-50 border border-slate-100 rounded-[8px]">
@@ -270,7 +272,7 @@ export function MahasiswaView({
                   const note = hasActiveRequest
                     ? 'Selesaikan pengajuan aktif terlebih dahulu.'
                     : isFull
-                      ? 'Kuota dosen penuh (UX).'
+                      ? 'Kuota dosen penuh.'
                       : null;
 
                   return (

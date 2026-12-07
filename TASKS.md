@@ -49,7 +49,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 
 ## Tahap 5 — Klien (Hari 4–5)
 
-- [ ] 5.1 Halaman mahasiswa: pilih dosen, ajukan, lihat status.
+- [x] 5.1 Halaman mahasiswa: pilih dosen, ajukan, lihat status. *Dashboard Mahasiswa tersambung ke API (GET dosen/pengajuan, ajukan, batalkan). Uji manual/smoke: login+me OK; batalkan lalu ajukan ulang OK; dobel-ajukan -> 409 `PENGAJUAN_AKTIF_SUDAH_ADA`; ajukan ke dosen penuh diterima server (status diajukan, tombol dinonaktifkan hanya UX) sesuai E-05/BR-04/BR-07; 409 ditampilkan apa adanya lalu reload. `npm run build` lulus.*
 - [ ] 5.2 Halaman dosen/Kaprodi: setujui atau tolak, lihat sisa kuota.
 - [ ] 5.3 Tampilkan pesan yang ramah saat kuota penuh, tanpa membuat halaman macet.
 - [ ] 5.4 Klien memanggil REST API (bukan akses database langsung).
