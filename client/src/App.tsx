@@ -5,7 +5,6 @@ import { LoginView } from './components/views/LoginView';
 import { MahasiswaView } from './components/views/MahasiswaView';
 import { DosenView } from './components/views/DosenView';
 import { KaprodiView } from './components/views/KaprodiView';
-import { UiStatesView } from './components/views/UiStatesView';
 import { RequestDetailModal } from './components/modals/RequestDetailModal';
 import { ToastContainer } from './components/ui/Toast';
 
@@ -49,7 +48,6 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
 function AppContent() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [showUiStates, setShowUiStates] = useState(false);
 
   const [dosens, setDosens] = useState<Dosen[]>([]);
   const [pengajuans, setPengajuans] = useState<Pengajuan[]>([]);
@@ -207,7 +205,6 @@ function AppContent() {
 
   const handleLoginSuccess = (user: AuthUser) => {
     setCurrentUser(user);
-    setShowUiStates(false);
   };
 
   const handleLogout = async () => {
@@ -217,7 +214,6 @@ function AppContent() {
       clearToken();
     } finally {
       setCurrentUser(null);
-      setShowUiStates(false);
       setInspectRequest(null);
       setDosens([]);
       setPengajuans([]);
@@ -372,10 +368,6 @@ function AppContent() {
     return <div className="min-h-screen bg-[#F5F7FA]" />;
   }
 
-  if (showUiStates) {
-    return <UiStatesView onTriggerToast={addToast} onBack={() => setShowUiStates(false)} />;
-  }
-
   if (!currentUser) {
     return (
       <>
@@ -401,7 +393,6 @@ function AppContent() {
           onRetry={() => void loadMahasiswaData()}
           onSubmitRequest={(payload) => void handleSubmitRequest(payload)}
           onCancelRequest={(requestId) => void handleCancelRequest(requestId)}
-          onOpenUiStates={() => setShowUiStates(true)}
           onLogout={() => void handleLogout()}
         />
       )}
@@ -417,7 +408,6 @@ function AppContent() {
           onApproveRequest={handleApproveRequest}
           onRejectRequest={handleRejectRequest}
           onInspectRequest={(request) => setInspectRequest(request)}
-          onOpenUiStates={() => setShowUiStates(true)}
           onLogout={() => void handleLogout()}
         />
       )}
@@ -438,7 +428,6 @@ function AppContent() {
           onRejectRequest={handleKaprodiReject}
           onCancelApproval={handleKaprodiCancelApproval}
           onInspectRequest={(request) => setInspectRequest(request)}
-          onOpenUiStates={() => setShowUiStates(true)}
           onLogout={() => void handleLogout()}
         />
       )}

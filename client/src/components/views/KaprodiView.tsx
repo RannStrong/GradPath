@@ -23,7 +23,6 @@ interface KaprodiViewProps {
   onRejectRequest: (requestId: number, alasan: string) => Promise<void>;
   onCancelApproval: (requestId: number, alasan: string) => Promise<void>;
   onInspectRequest: (request: Pengajuan) => void;
-  onOpenUiStates?: () => void;
   onLogout: () => void;
 }
 
@@ -57,7 +56,6 @@ export function KaprodiView({
   onRejectRequest,
   onCancelApproval,
   onInspectRequest,
-  onOpenUiStates,
   onLogout,
 }: KaprodiViewProps) {
   const [approveTarget, setApproveTarget] = useState<Pengajuan | null>(null);
@@ -344,12 +342,6 @@ export function KaprodiView({
               )}
             </Card>
           </section>
-
-          <div className="pt-2 pb-4 flex justify-center">
-            {onOpenUiStates && (
-              <button type="button" onClick={onOpenUiStates} className="text-xs font-medium text-slate-400 hover:text-slate-700 underline underline-offset-4 decoration-slate-300 hover:decoration-slate-500 transition-colors">Pratinjau Komponen & Status UI</button>
-            )}
-          </div>
         </div>
       </main>
 

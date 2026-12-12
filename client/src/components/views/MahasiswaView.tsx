@@ -16,7 +16,6 @@ interface MahasiswaViewProps {
   onRetry: () => void;
   onSubmitRequest: (payload: { dosenId: number; judul: string; deskripsi: string }) => void;
   onCancelRequest: (requestId: number) => void;
-  onOpenUiStates?: () => void;
   onLogout: () => void;
 }
 
@@ -40,7 +39,6 @@ export function MahasiswaView({
   onRetry,
   onSubmitRequest,
   onCancelRequest,
-  onOpenUiStates,
   onLogout,
 }: MahasiswaViewProps) {
   const [modalDosen, setModalDosen] = useState<Dosen | null>(null);
@@ -317,18 +315,6 @@ export function MahasiswaView({
               </div>
             )}
           </section>
-
-          <div className="pt-2 pb-4 flex justify-center">
-            {onOpenUiStates && (
-              <button
-                type="button"
-                onClick={onOpenUiStates}
-                className="text-xs font-medium text-slate-400 hover:text-slate-700 underline underline-offset-4 decoration-slate-300 hover:decoration-slate-500 transition-colors"
-              >
-                Pratinjau Komponen & Status UI
-              </button>
-            )}
-          </div>
         </div>
       </main>
 
