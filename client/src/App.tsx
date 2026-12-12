@@ -1,5 +1,5 @@
 ﻿import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
-import type { AuthUser, Dosen, Pengajuan, ToastItem } from './types/gradpath';
+import type { AuthUser, Dosen, PaginationMeta, Pengajuan, RequestStatus, ToastItem } from './types/gradpath';
 import { ApiError, clearToken, getToken, gradpathApi, setUnauthorizedHandler } from './services/api';
 import { LoginView } from './components/views/LoginView';
 import { MahasiswaView } from './components/views/MahasiswaView';
@@ -57,6 +57,14 @@ function AppContent() {
   const [mahasiswaError, setMahasiswaError] = useState<string | null>(null);
   const [dosenLoading, setDosenLoading] = useState(false);
   const [dosenError, setDosenError] = useState<string | null>(null);
+
+  const [kaprodiDosens, setKaprodiDosens] = useState<Dosen[]>([]);
+  const [kaprodiPengajuans, setKaprodiPengajuans] = useState<Pengajuan[]>([]);
+  const [kaprodiMeta, setKaprodiMeta] = useState<PaginationMeta | null>(null);
+  const [kaprodiLoading, setKaprodiLoading] = useState(false);
+  const [kaprodiError, setKaprodiError] = useState<string | null>(null);
+  const [kaprodiPage, setKaprodiPage] = useState(1);
+  const [kaprodiStatusFilter, setKaprodiStatusFilter] = useState<'semua' | RequestStatus>('semua');
 
   const [inspectRequest, setInspectRequest] = useState<Pengajuan | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -149,6 +157,40 @@ function AppContent() {
     }
   }, [addToast]);
 
+  const loadKaprodiData = useCallback(async (page: number, statusFilter: 'semua' | RequestStatus) => {
+    setKaprodiLoading(true);
+    setKaprodiError(null);
+    try {
+      const [dosenRes, pengajuanRes] = await Promise.all([
+        gradpathApi.listDosens(),
+        gradpathApi.listPengajuans({
+          page,
+          status: statusFilter === 'semua' ? undefined : statusFilter,
+        }),
+      ]);
+      setKaprodiDosens(dosenRes.data);
+      setKaprodiPengajuans(pengajuanRes.data);
+      const m = pengajuanRes.meta;
+      setKaprodiMeta({
+        current_page: m?.current_page ?? page,
+        per_page: m?.per_page ?? 15,
+        total: m?.total ?? pengajuanRes.data.length,
+        last_page: m?.last_page ?? 1,
+      });
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Gagal memuat data.';
+      setKaprodiError(message);
+      addToast({
+        type: 'error',
+        title: 'Gagal memuat data',
+        message,
+        code: err instanceof ApiError ? err.code : undefined,
+      });
+    } finally {
+      setKaprodiLoading(false);
+    }
+  }, [addToast]);
+
   useEffect(() => {
     if (currentUser?.role === 'mahasiswa') {
       void loadMahasiswaData();
@@ -156,6 +198,12 @@ function AppContent() {
       void loadDosenData();
     }
   }, [currentUser, loadMahasiswaData, loadDosenData]);
+
+  useEffect(() => {
+    if (currentUser?.role === 'kaprodi') {
+      void loadKaprodiData(kaprodiPage, kaprodiStatusFilter);
+    }
+  }, [currentUser, kaprodiPage, kaprodiStatusFilter, loadKaprodiData]);
 
   const handleLoginSuccess = (user: AuthUser) => {
     setCurrentUser(user);
@@ -175,11 +223,13 @@ function AppContent() {
       setPengajuans([]);
       setMahasiswaError(null);
       setDosenError(null);
+      setKaprodiDosens([]);
+      setKaprodiPengajuans([]);
+      setKaprodiMeta(null);
+      setKaprodiError(null);
+      setKaprodiPage(1);
+      setKaprodiStatusFilter('semua');
     }
-  };
-
-  const notWired = () => {
-    addToast({ type: 'info', title: 'Belum terhubung', message: 'Aksi dashboard akan dihubungkan pada langkah berikutnya.' });
   };
 
   const handleSubmitRequest = async (payload: { dosenId: number; judul: string; deskripsi: string }) => {
@@ -254,6 +304,70 @@ function AppContent() {
     }
   };
 
+  const reloadKaprodi = useCallback(async () => {
+    await loadKaprodiData(kaprodiPage, kaprodiStatusFilter);
+  }, [loadKaprodiData, kaprodiPage, kaprodiStatusFilter]);
+
+  const handleKaprodiApprove = async (requestId: number) => {
+    try {
+      await gradpathApi.setujuiPengajuan(requestId);
+      addToast({ type: 'success', title: 'Pengajuan disetujui', message: 'Pengajuan bimbingan berhasil disetujui.' });
+      await reloadKaprodi();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        addToast({ type: 'error', title: 'Gagal menyetujui', message: err.message, code: err.code });
+        if (err.status === 409) {
+          await reloadKaprodi();
+        }
+      } else {
+        addToast({ type: 'error', title: 'Gagal menyetujui', message: 'Terjadi kesalahan pada jaringan.' });
+      }
+    }
+  };
+
+  const handleKaprodiReject = async (requestId: number, alasan: string) => {
+    try {
+      await gradpathApi.tolakPengajuan(requestId, alasan);
+      addToast({ type: 'success', title: 'Pengajuan ditolak', message: 'Pengajuan bimbingan berhasil ditolak.' });
+      await reloadKaprodi();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        addToast({ type: 'error', title: 'Gagal menolak', message: err.message, code: err.code });
+        if (err.status === 409) {
+          await reloadKaprodi();
+        }
+      } else {
+        addToast({ type: 'error', title: 'Gagal menolak', message: 'Terjadi kesalahan pada jaringan.' });
+      }
+    }
+  };
+
+  const handleKaprodiCancelApproval = async (requestId: number, alasan: string) => {
+    try {
+      await gradpathApi.batalkanPersetujuan(requestId, alasan);
+      addToast({ type: 'success', title: 'Persetujuan dibatalkan', message: 'Persetujuan bimbingan berhasil dibatalkan.' });
+      await reloadKaprodi();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        addToast({ type: 'error', title: 'Gagal membatalkan persetujuan', message: err.message, code: err.code });
+        if (err.status === 409) {
+          await reloadKaprodi();
+        }
+      } else {
+        addToast({ type: 'error', title: 'Gagal membatalkan persetujuan', message: 'Terjadi kesalahan pada jaringan.' });
+      }
+    }
+  };
+
+  const handleKaprodiStatusFilterChange = (value: 'semua' | RequestStatus) => {
+    setKaprodiStatusFilter(value);
+    setKaprodiPage(1);
+  };
+
+  const handleKaprodiPageChange = (page: number) => {
+    setKaprodiPage(page);
+  };
+
   if (!authReady) {
     return <div className="min-h-screen bg-[#F5F7FA]" />;
   }
@@ -311,12 +425,18 @@ function AppContent() {
       {currentUser.role === 'kaprodi' && (
         <KaprodiView
           currentUser={currentUser}
-          dosens={dosens}
-          requests={pengajuans}
-          isLoading={false}
-          onApproveRequest={() => notWired()}
-          onRejectRequest={() => notWired()}
-          onCancelApproval={() => notWired()}
+          dosens={kaprodiDosens}
+          requests={kaprodiPengajuans}
+          meta={kaprodiMeta}
+          isLoading={kaprodiLoading}
+          error={kaprodiError}
+          statusFilter={kaprodiStatusFilter}
+          onStatusFilterChange={handleKaprodiStatusFilterChange}
+          onPageChange={handleKaprodiPageChange}
+          onRetry={() => void reloadKaprodi()}
+          onApproveRequest={handleKaprodiApprove}
+          onRejectRequest={handleKaprodiReject}
+          onCancelApproval={handleKaprodiCancelApproval}
           onInspectRequest={(request) => setInspectRequest(request)}
           onOpenUiStates={() => setShowUiStates(true)}
           onLogout={() => void handleLogout()}

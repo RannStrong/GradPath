@@ -50,9 +50,9 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 ## Tahap 5 — Klien (Hari 4–5)
 
 - [x] 5.1 Halaman mahasiswa: pilih dosen, ajukan, lihat status. *Dashboard Mahasiswa tersambung ke API (GET dosen/pengajuan, ajukan, batalkan). Uji manual/smoke: login+me OK; batalkan lalu ajukan ulang OK; dobel-ajukan -> 409 `PENGAJUAN_AKTIF_SUDAH_ADA`; ajukan ke dosen penuh diterima server (status diajukan, tombol dinonaktifkan hanya UX) sesuai E-05/BR-04/BR-07; 409 ditampilkan apa adanya lalu reload. `npm run build` lulus.*
-- [ ] 5.2 Halaman dosen/Kaprodi: setujui atau tolak, lihat sisa kuota.
-- [ ] 5.3 Tampilkan pesan yang ramah saat kuota penuh, tanpa membuat halaman macet.
-- [ ] 5.4 Klien memanggil REST API (bukan akses database langsung).
+- [x] 5.2 Halaman dosen/Kaprodi: setujui atau tolak, lihat sisa kuota. *Dashboard Dosen & Kaprodi tersambung ke API (setujui/tolak dengan alasan wajib; Kaprodi batalkan-persetujuan dengan alasan wajib; kuota `terisi/kuota/sisa_kuota` dari server; daftar pengajuan Kaprodi terpaginasi meta server). Diuji manual di browser untuk tiga peran.*
+- [x] 5.3 Tampilkan pesan yang ramah saat kuota penuh, tanpa membuat halaman macet. *Error API (termasuk 409 `KUOTA_PENUH`/`SUDAH_DIPUTUSKAN`) ditampilkan apa adanya sebagai toast (code+message); data dimuat ulang setelah 409/sukses; tombol dinonaktifkan saat request berjalan. Diuji manual di browser.*
+- [x] 5.4 Klien memanggil REST API (bukan akses database langsung). *Semua akses data/aksi lewat `client/src/services/api.ts` (REST Laravel, Bearer token); mock server/akses DB langsung dihapus. Diuji manual di browser untuk tiga peran.*
 
 ## Tahap 6 — Pengujian (Hari 5–6)
 
