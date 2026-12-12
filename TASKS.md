@@ -66,8 +66,8 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 
 ## Tahap 7 — Dokumentasi & Presentasi (Hari 6–7)
 
-- [ ] 7.1 Rapikan `README.md` (cara instal, menjalankan, dan menguji).
-- [ ] 7.2 Pastikan `REQUIREMENTS.md`, `ARCHITECTURE.md`, `RULES.md`, `TASKS.md`, dan `prompt.txt` ada di root repo.
-- [ ] 7.3 Siapkan skenario demo edge case (bukan hanya jalur normal).
-- [ ] 7.4 Tulis laporan UAS berdasarkan isi repo.
+- [x] 7.1 Rapikan `README.md` (cara instal, menjalankan, dan menguji). *README diperbarui (setup API+klien, akun demo, test, demo E-01 HTTP, skenario demo manual, catatan jujur konkurensi).*
+- [x] 7.2 Pastikan `REQUIREMENTS.md`, `ARCHITECTURE.md`, `RULES.md`, `TASKS.md`, dan `prompt.txt` ada di root repo. *Semua ada di root; ditambah `LAPORAN_UAS.md`.*
+- [x] 7.3 Siapkan skenario demo edge case (bukan hanya jalur normal). *Skenario demo di README/LAPORAN: setujui Nadia lalu Gilang -> 409 `KUOTA_PENUH` (slot terakhir penuh), plus bukti E-01 HTTP (1x200+1x409, kuota 5/5) dan variasi dosen-vs-Kaprodi.*
+- [x] 7.4 Tulis laporan UAS berdasarkan isi repo. *`LAPORAN_UAS.md` ditambahkan (arsitektur, ACID/locking, bukti uji, batasan jujur).*
 - [ ] 7.5 Hari cadangan: perbaikan akhir dan latihan presentasi.
