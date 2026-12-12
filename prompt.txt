@@ -1100,3 +1100,19 @@ Catatan dokumen (2026-12-12):
 - LAPORAN_UAS.md ditambahkan (ringkasan masalah, arsitektur 3-tier, mekanisme ACID/locking/update atomik, bukti uji E-01/E-07 + HTTP 5/5, batasan).
 - TASKS.md diperbarui (7.1-7.4 dicentang). 7.5 (latihan presentasi/perbaikan akhir) masih manual.
 - Verifikasi setelah update dokumen: `php artisan test` 69 passed (412 assertions); `npm run build` client lulus.
+
+
+---
+Catatan Prompt A (bersih-bersih kode mati client, 2026-12-12):
+- rg sebelum hapus: UiStatesView/onOpenUiStates/showUiStates/"Pratinjau Komponen & Status UI" ditemukan di App.tsx + MahasiswaView/DosenView/KaprodiView + UiStatesView.tsx; gradpath-primary-logo.png hanya direferensikan UiStatesView.tsx; gradpath-icon-logo.png masih dipakai halaman nyata. "Belum terhubung" tidak ditemukan.
+- Dihapus: client/src/components/views/UiStatesView.tsx dan client/public/assets/aistudio/gradpath-primary-logo.png (hanya dipakai UiStatesView).
+- Dibersihkan: import/state/render/prop onOpenUiStates + tombol "Pratinjau Komponen & Status UI" dari App.tsx, MahasiswaView.tsx, DosenView.tsx, KaprodiView.tsx. Tidak ada perubahan backend/logika halaman.
+- Build: npm run build lulus.
+
+
+---
+Catatan Prompt B (6.5 constraint tests, 2026-12-12):
+- Ditambah tests/Feature/DatabaseConstraintTest.php (DB gradpath_test, guard SELECT DATABASE()='gradpath_test', tiap test memakai DatabaseTransactions/rollback).
+- Cakupan: (1) CHECK terisi<=kuota menolak update terisi>kuota (driver error 3819); (2) dua pengajuan aktif untuk mahasiswa sama ditolak (1062); (3) transisi diajukan->ditolak melepas slot sehingga pengajuan aktif baru berhasil; (4) dua pengajuan nonaktif (ditolak+dibatalkan) boleh; (5) dua pembimbing aktif untuk mahasiswa sama ditolak (1062); (6) rollback transaksi mengembalikan pengajuan/pembimbing/terisi.
+- Tidak mengubah migrasi/kode aplikasi.
+- Hasil: php artisan test --filter=DatabaseConstraintTest => 6 passed (26 assertions). Full suite: 75 passed (438 assertions).

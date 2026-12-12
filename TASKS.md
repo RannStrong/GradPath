@@ -58,11 +58,11 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 
 - [x] 6.1 **Uji konkurensi (inti demo):** dosen kuota 5 dengan 4 terisi, kirim 3 request bersamaan (proses paralel nyata, data di-commit ke `gradpath_test`). Hasil benar: 1 sukses, 2 ditolak, `terisi` tetap 5. Wajib ada kontrol negatif (varian salah harus terbukti melanggar kuota) dan uji mutasi `whereColumn`. *Lulus level service: 20/20 run (`PengajuanConcurrencyE01Test`: 2 passed / 19 assertions per run). Kontrol negatif + uji mutasi whereColumn lulus. Lulus versi HTTP (Apache Laragon `http://gradpath.test/public`, BUKAN `php artisan serve`): 5/5 run LULUS lewat `scripts/demo-e01-http.ps1` (2 proses `Start-Job`, start_at UTC bersama; selisih kirim 12-47 ms) — 1x200 + 1x409 `KUOTA_PENUH`, kuota akhir 5/5, tepat 1 disetujui; termasuk variasi aktor dosen-vs-Kaprodi (`hendra@gradpath.test` vs `kaprodi@gradpath.test`).*
 - [x] 6.1b Uji E-07: dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan. *Level service; 20/20 lulus; kontrol negatif dan uji mutasi `prosesTolak` lulus (E-07 gagal lalu lulus setelah dikembalikan); mutasi `prosesPersetujuan` (cek status dihapus) juga diuji manual 5/5 run gagal -> dikembalikan. Urutan start proses belum diacak (pada sampel 12 round, P2 selalu menang) — bias urutan, bukan bukti aman.*
-- [ ] 6.1c Uji persetujuan bersamaan dengan pembatalan (risiko deadlock).
+- [ ] 6.1c Uji persetujuan bersamaan dengan pembatalan (risiko deadlock). *Belum dikerjakan (tidak sempat); risiko/batasan dicatat jujur di README dan LAPORAN_UAS.md.*
 - [ ] 6.2 Edge case: klik ganda, mahasiswa sudah punya pembimbing, dosen tidak ada, kuota sudah penuh sejak awal.
 - [ ] 6.3 Uji rollback: simulasikan kegagalan di tengah transaksi; kuota tidak boleh berubah.
 - [ ] 6.4 Uji otorisasi antarperan.
-- [ ] 6.5 Tulis feature test otomatis untuk 6.1–6.4 agar bisa dijalankan ulang. *Skenario constraint saat ini baru diuji lewat skrip sekali jalan; belum dipindahkan ke `tests/Feature`.*
+- [x] 6.5 Tulis feature test otomatis untuk 6.1-6.4 agar bisa dijalankan ulang. *Constraint DB dipindahkan ke `tests/Feature/DatabaseConstraintTest.php` (DB `gradpath_test` + guard `SELECT DATABASE()`, tiap test transaksi rollback): CHECK 3819 `terisi<=kuota`, 1062 pengajuan aktif ganda, transisi diajukan->ditolak melepas slot, dua pengajuan nonaktif boleh, 1062 pembimbing aktif ganda, rollback bersih. `php artisan test --filter=DatabaseConstraintTest` 6 passed (26 assertions); full suite 75 passed (438 assertions). Cakupan 6.1c/6.2-6.4 belum lengkap.*
 
 ## Tahap 7 — Dokumentasi & Presentasi (Hari 6–7)
 

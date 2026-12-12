@@ -45,13 +45,13 @@ Mekanisme pengaman berlapis:
 - **Repo hygiene:** tanpa rahasia (`.env` diabaikan), `prompt.txt` sebagai log.
 
 ## 7. Pengujian & Bukti
-- **Test otomatis backend:** `php artisan test` — 69 passed (412 assertions) (fitur/service, termasuk E-01/E-07 level service).
+- **Test otomatis backend:** `php artisan test` — 75 passed (438 assertions) (fitur/service, termasuk E-01/E-07 level service dan constraint DB).
 - **E-01 (service, konkurensi nyata, DB test `gradpath_test`):** 20/20 run lulus (1 sukses, 2 ditolak `KUOTA_PENUH`, `terisi` tetap 5) + kontrol negatif & uji mutasi `whereColumn`.
-- **E-07 (service, setujui vs batalkan bersamaan):** 20/20 run lulus (state akhir konsisten, kuota netral).
+- **E-07 (service, setujui vs batalkan bersamaan):** 20/20 run lulus (state akhir konsisten, kuota netral). *Catatan: urutan start proses belum diacak (pada sampel, satu sisi cenderung menang) — bias urutan, bukan bukti aman.*
 - **E-01 versi HTTP (Apache Laragon, bukan `php artisan serve`):** 5/5 run **LULUS** lewat `scripts/demo-e01-http.ps1` (2 proses paralel `Start-Job`, start_at UTC bersama; selisih kirim 12-47 ms). Hasil tiap run: 1x HTTP 200 + 1x HTTP 409 `KUOTA_PENUH`, kuota akhir 5/5, tepat 1 pengajuan disetujui. Termasuk variasi aktor **dosen-vs-Kaprodi**.
 - **Uji manual browser (3 peran):** alur ajukan/setujui/tolak/batalkan-persetujuan; pesan 409/validasi tampil; reload setelah konflik.
 
-**Catatan jujur:** bukti E-01 HTTP menunjukkan skenario rebutan slot terakhir aman pada jalur HTTP nyata; ini **bukan** klaim semua masalah konkurensi selesai. 6.1c (approve vs cancel-approval bersamaan) dan 6.2-6.5 masih terbuka.
+**Catatan jujur:** bukti E-01 HTTP menunjukkan skenario rebutan slot terakhir aman pada jalur HTTP nyata; ini **bukan** klaim semua masalah konkurensi selesai. Batasan yang belum terbukti: 6.1c (persetujuan vs pembatalan persetujuan bersamaan), retry deadlock MySQL 1213 belum diuji paralel, dan bias urutan start pada E-07. Item 6.2-6.5 juga belum tuntas.
 
 ## 8. Cara Demo (±5 menit)
 1. `php artisan migrate:fresh --seed` (reset data).
@@ -61,7 +61,10 @@ Mekanisme pengaman berlapis:
 5. Jalankan `powershell -ExecutionPolicy Bypass -File .\scripts\demo-e01-http.ps1` -> tampil 1x200, 1x409, `LULUS`, kuota 5/5.
 
 ## 9. Keterbatasan & Pekerjaan Lanjutan
-- 6.1c (approve vs cancel-approval bersamaan), 6.2-6.4, 6.5 (pindah skenario constraint ke `tests/Feature`) belum tuntas.
+- 6.1c (persetujuan vs pembatalan persetujuan bersamaan) belum diuji.
+- Retry deadlock MySQL 1213 ada di kode, tetapi **belum diuji paralel**.
+- E-07 lulus 20/20, namun ada **bias urutan start** (belum diacak) — bukan bukti aman.
+- 6.2-6.4 belum tuntas; 6.5 sebagian tuntas (constraint DB sudah jadi `tests/Feature/DatabaseConstraintTest.php`; skenario 6.1c/6.2-6.4 belum lengkap).
 - Pencarian `?q=` Kaprodi di UI belum diimplementasi; filter status sudah.
 - Komponen pratinjau UI (`UiStatesView`) masih ada.
 - E-01 HTTP membuktikan satu skenario inti; pengujian konkurensi lebih luas tetap disarankan.

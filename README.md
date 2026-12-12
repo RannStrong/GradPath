@@ -14,7 +14,7 @@ Fitur inti sudah terhubung end-to-end (API Laravel + klien React/Vite) dan diuji
 - Klien React (`client/`) terhubung ke API lewat `client/src/services/api.ts`.
 - E-01 (konkurensi persetujuan, slot terakhir): **lulus level service (20/20)** dan **lulus versi HTTP lewat Apache Laragon (5/5, termasuk variasi dosen-vs-Kaprodi)**.
 
-> **Catatan jujur soal konkurensi:** skenario E-01 sudah dibuktikan pada jalur HTTP nyata (Apache/middleware/controller/service/DB), **bukan** `php artisan serve`. Ini **bukan** bukti semua masalah konkurensi selesai; skenario lain (mis. 6.1c/6.2-6.5) masih tercatat di [TASKS.md](TASKS.md).
+> **Catatan jujur soal konkurensi:** skenario E-01 sudah dibuktikan pada jalur HTTP nyata (Apache/middleware/controller/service/DB), **bukan** `php artisan serve`. Ini **bukan** bukti semua masalah konkurensi selesai. Batasan yang belum terbukti: 6.1c (persetujuan vs pembatalan persetujuan bersamaan), retry deadlock MySQL 1213 belum diuji paralel, dan bias urutan start pada E-07. Skenario lain (6.2-6.5) juga masih terbuka — lihat [TASKS.md](TASKS.md).
 
 Lihat [TASKS.md](TASKS.md) untuk status tugas, dan [LAPORAN_UAS.md](LAPORAN_UAS.md) untuk ringkasan laporan.
 
@@ -101,7 +101,7 @@ yang diuji adalah fitur khas MySQL: `CHECK`, generated column, dan `UNIQUE`.
 php artisan test
 ```
 
-Catatan: suite backend mencakup test fitur/service termasuk E-01/E-07 level service. Skenario constraint tertentu (6.5) belum semuanya dipindah ke `tests/Feature`.
+Catatan: suite backend mencakup test fitur/service termasuk E-01/E-07 level service dan test constraint DB (`DatabaseConstraintTest`). Skenario 6.1c/6.2-6.4 belum lengkap.
 
 ## Demo E-01 (konkurensi, bukti HTTP)
 
