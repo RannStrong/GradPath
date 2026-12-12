@@ -1082,3 +1082,13 @@ Catatan Prompt 5 (sambung KaprodiView ke API, 2026-12-07):
 - TableSkeleton dipanggil dengan kontrak benar (rows+columns angka) sehingga tidak white screen saat memuat.
 - Tidak ubah backend/MahasiswaView/DosenView/client/public.
 - Build: npm run build lulus.
+
+
+---
+Catatan E-01 versi HTTP (konkurensi lewat Apache Laragon, 2026-12-12):
+- Skrip: scripts/demo-e01-http.ps1 (PowerShell). Mekanisme: 2 proses paralel nyata (Start-Job) + start_at UTC bersama (DelaySeconds default 5), lalu kirim POST /api/pengajuans/{id}/setujui bersamaan ke slot terakhir Dr. Hendra (kuota 4/5, 2 pengajuan diajukan: Gilang #13, Nadia #12). Server: Apache Laragon (BUKAN php artisan serve), BaseUrl default http://gradpath.test/public.
+- Putaran 1 (kaprodi vs kaprodi, EmailA/B=kaprodi@gradpath.test): LULUS. A HTTP 409 code=KUOTA_PENUH msg="Kuota dosen sudah penuh." (pengajuan #13, sent 2026-12-07T06:45:56.2136090Z). B HTTP 200 (pengajuan #12, sent 2026-12-07T06:45:56.1665652Z). Selisih kirim 47.04 ms. Kuota sesudah 5/5 sisa 0. Status #13=diajukan, #12=disetujui.
+- Putaran 2 (variasi aktor dosen-vs-Kaprodi, -EmailA hendra@gradpath.test -EmailB kaprodi@gradpath.test): LULUS. A HTTP 409 KUOTA_PENUH (#13). B HTTP 200 (#12). Selisih kirim 15.46 ms. Kuota sesudah 5/5 sisa 0.
+- Putaran tambahan (loop, kaprodi vs kaprodi, jeda throttle-safe): Round 1 lulus=True delta=16.02ms codes=409,200 kuota 5/5; Round 2 lulus=True delta=16.06ms codes=409,200 kuota 5/5; Round 3 lulus=True delta=12.37ms codes=200,409 kuota 5/5.
+- Total bukti yang dijalankan: 5/5 LULUS (termasuk variasi dosen-vs-Kaprodi). Tidak ada 2x200, tidak ada kuota > 5. Ini membuktikan skenario E-01 pada jalur HTTP nyata (Apache/middleware/controller/service/DB), bukan bukti semua masalah konkurensi selesai.
+- Data demo di-reset (migrate:fresh --seed, hanya gradpath) setelah pengujian.
