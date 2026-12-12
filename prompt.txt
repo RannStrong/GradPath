@@ -1012,3 +1012,83 @@ Kesimpulan:
 Fondasi database untuk kuota, pengajuan aktif, dan pembimbing aktif sudah
 terbukti bekerja. Ini belum merupakan bukti penyelesaian masalah konkurensi;
 transaksi alokasi dan uji 3 request bersamaan masih harus dikerjakan.
+
+
+---
+Catatan pembersihan client/ (Prompt 1, 2026-12-07):
+- Hapus client/server.ts (mock Express) dan client/metadata.json (metadata AI Studio).
+- client/package.json: ganti nama -> gradpath-client; hapus dependensi tidak dipakai (@google/genai, express, dotenv, esbuild, tsx, @types/express); script dev/build/preview pakai Vite.
+- client/vite.config.ts: hapus define/injeksi GEMINI; tambah proxy /api -> http://localhost:8000 (override via VITE_API_TARGET).
+- client/.env.example: ganti placeholder GEMINI dengan VITE_API_TARGET (tanpa kunci rahasia). Tidak ada file .env dibuat.
+- client/.gitignore: sudah mengabaikan node_modules, dist, .env* (dipastikan).
+- Login: hapus tautan "Pratinjau Komponen & Status UI" dan akun demo palsu; sisakan tombol isi cepat akun demo (nadia/hendra/kaprodi@gradpath.test, password "password" sesuai DemoSeeder/README).
+- Dosen: hapus dropdown "Akun Dosen". Mahasiswa: hapus tab pratinjau Saat Ini/Ditolak/Disetujui.
+- Perbaiki karakter encoding rusak (mojibake em dash/panah/separator) dan simpan ulang file sumber client sebagai UTF-8.
+- Backend tidak diubah; tidak ada lapisan API baru.
+- Verifikasi build: npm install gagal karena disk C: penuh (ENOSPC, 0 byte free) sehingga npm run build belum bisa dijalankan di lingkungan ini.
+
+
+---
+Catatan Prompt 2 (lapisan API + autentikasi client, 2026-12-07):
+- services/api.ts: panggil endpoint Laravel (POST /api/login, POST /api/logout, GET /api/me, GET/POST /api/pengajuans, GET /api/dosens, aksi setujui/tolak/batalkan/batalkan-persetujuan). Authorization: Bearer dari sessionStorage. Baca {data,meta} dan error {message,code,errors?,request_id}; lempar ApiError terstruktur. 401 (sesi/token) -> hapus token + handler balik login.
+- types/gradpath.ts: status lowercase, ID number, objek bertingkat mahasiswa/dosen sesuai PengajuanResource/DosenResource, AuthUser, STATUS_LABEL; field non-skema dihapus.
+- LoginView: login -> simpan token -> GET /api/me -> pilih tampilan dari role /api/me; error API tampil inline.
+- App.tsx: restore sesi via /api/me bila token ada; logout panggil POST /api/logout dulu lalu bersihkan sesi lokal; handler 401. Dashboard belum disambungkan ke data API (aksi stub).
+- mockData.ts dihapus; getFilledCount dihapus; kuota tampil dari terisi/sisa_kuota server (tipe/prop).
+- View/komponen disesuaikan ke tipe baru agar konsisten (tanpa wiring data dashboard).
+- Build: npm run build gagal karena vite tidak ada (node_modules belum terpasang); npm install gagal ENOSPC (disk C: penuh) pada lingkungan ini.
+
+
+---
+Catatan Prompt 3 (sambung MahasiswaView ke API, 2026-12-07):
+- MahasiswaView disambungkan ke API lewat App.tsx (hanya peran mahasiswa): muat GET /api/dosens + GET /api/pengajuans saat halaman dibuka; state loading (skeleton), kosong, dan error+retry.
+- "Pengajuan Saya": kartu pengajuan aktif (diajukan/disetujui) + tombol "Batalkan pengajuan" hanya saat diajukan (POST /api/pengajuans/{id}/batalkan). "Riwayat pengajuan" (ditolak/dibatalkan) menampilkan alasan dari server.
+- Daftar dosen pakai terisi/kuota/sisa_kuota server. Tombol Ajukan nonaktif dengan keterangan "Selesaikan pengajuan aktif terlebih dahulu" saat ada pengajuan aktif. Dosen penuh dinonaktifkan sebagai UX saja (server tetap otoritas; tidak ada blokir logika server-side di klien).
+- Modal Ajukan: field dosen (readonly) + judul + deskripsi; POST /api/pengajuans. Error API (code+message) ditampilkan apa adanya sebagai toast; setelah 409 data dimuat ulang.
+- "per semester" dan field non-skema tidak ada di halaman Mahasiswa.
+- Tidak mengubah backend; tidak memodifikasi client/public.
+- Build: npm run build lulus.
+
+
+---
+Catatan Prompt 4 (sambung DosenView ke API, 2026-12-07):
+- DosenView disambungkan (hanya peran dosen): muat GET /api/pengajuans (terscope dosen login) + GET /api/dosens saat buka; kartu kuota pakai terisi/kuota/sisa_kuota dosen login (match dosen_id dari /api/me), tanpa hitung kuota dari daftar pengajuan.
+- "Pengajuan Masuk": kolom mahasiswa/judul/tanggal/status; baris diajukan punya Setujui (modal konfirmasi, POST /api/pengajuans/{id}/setujui) dan Tolak (modal alasan WAJIB, POST /api/pengajuans/{id}/tolak). Baris lain tanpa aksi.
+- "Mahasiswa Bimbingan Saya": dari pengajuan disetujui, tanpa field non-skema.
+- Error API ditampilkan apa adanya (code+message) termasuk 409 KUOTA_PENUH / SUDAH_DIPUTUSKAN. Setelah 409 apa pun dan setelah aksi sukses, pengajuan+kuota dimuat ulang. Tombol Setujui/Tolak/Kirim modal dinonaktifkan saat request berjalan (anti dobel klik).
+- "per semester" dan field non-skema dihapus dari DosenView.
+- MahasiswaView (hanya): "Kuota dosen penuh (UX)." -> "Kuota dosen penuh."; label tanggal riwayat jadi "Ditolak:/Dibatalkan: <tanggal>".
+- Tidak ubah backend/Kaprodi/client/public.
+- Build: npm run build lulus.
+
+
+---
+Catatan Prompt 4b (fix error boundary + TableSkeleton + favicon, 2026-12-07):
+- TableSkeleton.tsx: normalisasi prop columns agar menerima number ATAU string[] (number -> array label generik; array kosong/tidak valid -> default). Mencegah "columns.map is not a function" (DosenView/KaprodiView memanggil columns angka).
+- App.tsx: tambah ErrorBoundary sederhana (console.error + fallback "Terjadi kesalahan saat menampilkan halaman. Muat ulang atau masuk kembali." + tombol Muat ulang), tanpa ubah logika data/aksi.
+- index.html: tambah favicon ke /assets/aistudio/gradpath-icon-logo.png (aset yang sudah dipakai) untuk hilangkan 404 favicon.
+- Tidak ubah backend/logika data-aksi halaman; tidak menyentuh client/public.
+- Build: npm run build lulus.
+
+
+---
+Catatan Prompt 5 (sambung KaprodiView ke API, 2026-12-07):
+- KaprodiView disambungkan (hanya peran kaprodi): muat GET /api/dosens (tabel "Kuota Dosen", kuota terisi/kuota/sisa dari server, label Penuh/Tersedia, tanpa hitung kuota dari daftar) + GET /api/pengajuans terpaginasi (meta server).
+- "Semua Pengajuan" pakai paginasi server: tombol Sebelumnya/Berikutnya + info "Halaman X dari Y / Total" berdasarkan meta (current_page/last_page/total). Tidak mengasumsikan semua data dimuat sekaligus.
+- Aksi per baris: diajukan -> Setujui (modal konfirmasi, POST /api/pengajuans/{id}/setujui) dan Tolak (modal alasan WAJIB, POST .../tolak). disetujui -> Batalkan persetujuan (modal alasan WAJIB + peringatan "Pembimbing akan dinonaktifkan dan kuota dosen berkurang 1", POST .../batalkan-persetujuan). Status lain tanpa aksi.
+- Tombol Setujui TIDAK dinonaktifkan karena kuota penuh (server yang memutus). Error API ditampilkan apa adanya (code+message) termasuk 409 KUOTA_PENUH/SUDAH_DIPUTUSKAN. Setelah 409 apa pun dan setelah aksi sukses, daftar pengajuan + kuota dimuat ulang. Tombol aksi/Kirim modal dinonaktifkan selama request berjalan.
+- Filter status (?status=) server-side (reset ke halaman 1 saat ganti filter). Pencarian (?q=) belum diimplementasikan (prioritas terakhir, di-skip agar tidak menyesatkan di data terpaginasi).
+- Header Kaprodi tidak memuat prodi/fakultas/semester (tidak ada di /api/me).
+- TableSkeleton dipanggil dengan kontrak benar (rows+columns angka) sehingga tidak white screen saat memuat.
+- Tidak ubah backend/MahasiswaView/DosenView/client/public.
+- Build: npm run build lulus.
+
+
+---
+Catatan E-01 versi HTTP (konkurensi lewat Apache Laragon, 2026-12-12):
+- Skrip: scripts/demo-e01-http.ps1 (PowerShell). Mekanisme: 2 proses paralel nyata (Start-Job) + start_at UTC bersama (DelaySeconds default 5), lalu kirim POST /api/pengajuans/{id}/setujui bersamaan ke slot terakhir Dr. Hendra (kuota 4/5, 2 pengajuan diajukan: Gilang #13, Nadia #12). Server: Apache Laragon (BUKAN php artisan serve), BaseUrl default http://gradpath.test/public.
+- Putaran 1 (kaprodi vs kaprodi, EmailA/B=kaprodi@gradpath.test): LULUS. A HTTP 409 code=KUOTA_PENUH msg="Kuota dosen sudah penuh." (pengajuan #13, sent 2026-12-07T06:45:56.2136090Z). B HTTP 200 (pengajuan #12, sent 2026-12-07T06:45:56.1665652Z). Selisih kirim 47.04 ms. Kuota sesudah 5/5 sisa 0. Status #13=diajukan, #12=disetujui.
+- Putaran 2 (variasi aktor dosen-vs-Kaprodi, -EmailA hendra@gradpath.test -EmailB kaprodi@gradpath.test): LULUS. A HTTP 409 KUOTA_PENUH (#13). B HTTP 200 (#12). Selisih kirim 15.46 ms. Kuota sesudah 5/5 sisa 0.
+- Putaran tambahan (loop, kaprodi vs kaprodi, jeda throttle-safe): Round 1 lulus=True delta=16.02ms codes=409,200 kuota 5/5; Round 2 lulus=True delta=16.06ms codes=409,200 kuota 5/5; Round 3 lulus=True delta=12.37ms codes=200,409 kuota 5/5.
+- Total bukti yang dijalankan: 5/5 LULUS (termasuk variasi dosen-vs-Kaprodi). Tidak ada 2x200, tidak ada kuota > 5. Ini membuktikan skenario E-01 pada jalur HTTP nyata (Apache/middleware/controller/service/DB), bukan bukti semua masalah konkurensi selesai.
+- Data demo di-reset (migrate:fresh --seed, hanya gradpath) setelah pengujian.
