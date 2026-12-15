@@ -22,6 +22,7 @@ interface KaprodiViewProps {
   onApproveRequest: (requestId: number) => Promise<void>;
   onRejectRequest: (requestId: number, alasan: string) => Promise<void>;
   onCancelApproval: (requestId: number, alasan: string) => Promise<void>;
+  onUpdateQuota: (dosenId: number, kuota: number) => Promise<void>;
   onInspectRequest: (request: Pengajuan) => void;
   onLogout: () => void;
 }
@@ -55,17 +56,21 @@ export function KaprodiView({
   onApproveRequest,
   onRejectRequest,
   onCancelApproval,
+  onUpdateQuota,
   onInspectRequest,
   onLogout,
 }: KaprodiViewProps) {
   const [approveTarget, setApproveTarget] = useState<Pengajuan | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Pengajuan | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Pengajuan | null>(null);
+  const [quotaTarget, setQuotaTarget] = useState<Dosen | null>(null);
+  const [quotaValue, setQuotaValue] = useState('');
+  const [quotaError, setQuotaError] = useState('');
   const [rejectNote, setRejectNote] = useState('');
   const [rejectError, setRejectError] = useState('');
   const [cancelNote, setCancelNote] = useState('');
   const [cancelError, setCancelError] = useState('');
-  const [submitting, setSubmitting] = useState<'approve' | 'reject' | 'cancel' | null>(null);
+  const [submitting, setSubmitting] = useState<'approve' | 'reject' | 'cancel' | 'quota' | null>(null);
 
   const closeApproveModal = () => {
     if (submitting) return;
@@ -84,6 +89,37 @@ export function KaprodiView({
     setCancelTarget(null);
     setCancelNote('');
     setCancelError('');
+  };
+
+  const openQuotaModal = (dosen: Dosen) => {
+    setQuotaTarget(dosen);
+    setQuotaValue(String(dosen.kuota));
+    setQuotaError('');
+  };
+
+  const closeQuotaModal = () => {
+    if (submitting) return;
+    setQuotaTarget(null);
+    setQuotaValue('');
+    setQuotaError('');
+  };
+
+  const confirmUpdateQuota = async () => {
+    if (!quotaTarget || submitting) return;
+    const parsed = Number(quotaValue);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      setQuotaError('Kuota harus berupa angka bulat minimal 1.');
+      return;
+    }
+    setSubmitting('quota');
+    try {
+      await onUpdateQuota(quotaTarget.id, parsed);
+      setQuotaTarget(null);
+      setQuotaValue('');
+      setQuotaError('');
+    } finally {
+      setSubmitting(null);
+    }
   };
 
   const confirmApprove = async () => {
@@ -159,7 +195,7 @@ export function KaprodiView({
         <div className="max-w-[1200px] mx-auto space-y-8">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Dashboard Kaprodi</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Monitoring kuota dan pengajuan bimbingan.</p>
+            <p className="text-sm text-slate-500 mt-0.5">Pantau kuota dosen dan kelola pengajuan bimbingan mahasiswa.</p>
           </div>
 
           {error && (
@@ -207,6 +243,16 @@ export function KaprodiView({
                         )}
                       </div>
                       <QuotaProgress filled={dosen.terisi} quota={dosen.kuota} />
+                      <div className="mt-4 pt-3 border-t border-slate-100 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={submitting !== null}
+                          onClick={() => openQuotaModal(dosen)}
+                          className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-[6px] hover:bg-slate-50 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Ubah kuota
+                        </button>
+                      </div>
                     </Card>
                   );
                 })
@@ -425,6 +471,37 @@ export function KaprodiView({
               className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-[8px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors resize-y ${cancelError ? 'border-red-300 focus:ring-red-100 focus:border-red-400' : 'border-slate-200 focus:ring-[#2563EB]/20 focus:border-[#2563EB]'}`}
             />
             {cancelError && <p className="mt-1.5 text-xs text-red-600">{cancelError}</p>}
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={quotaTarget !== null}
+        onClose={closeQuotaModal}
+        title="Ubah Kuota Dosen"
+        subtitle={quotaTarget ? `${quotaTarget.nama} — Terisi saat ini: ${quotaTarget.terisi}` : undefined}
+        footer={
+          <>
+            <button type="button" disabled={submitting !== null} onClick={closeQuotaModal} className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-[8px] hover:bg-slate-50 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">Batal</button>
+            <button type="button" disabled={submitting !== null} onClick={() => void confirmUpdateQuota()} className="px-4 py-2 text-sm font-medium text-white bg-[#0F2A5C] rounded-[8px] hover:bg-[#163774] transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+              {submitting === 'quota' ? 'Menyimpan...' : 'Simpan Kuota'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 leading-relaxed">Kuota baru tidak boleh lebih kecil dari jumlah mahasiswa yang sudah terisi.</p>
+          <div>
+            <label htmlFor="kaprodi-quota-value" className="block text-xs font-semibold text-slate-700 mb-1.5">Kuota <span className="text-red-500">*</span></label>
+            <input
+              id="kaprodi-quota-value"
+              type="number"
+              min={1}
+              value={quotaValue}
+              onChange={(e) => { setQuotaValue(e.target.value); if (quotaError) setQuotaError(''); }}
+              className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-[8px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${quotaError ? 'border-red-300 focus:ring-red-100 focus:border-red-400' : 'border-slate-200 focus:ring-[#2563EB]/20 focus:border-[#2563EB]'}`}
+            />
+            {quotaError && <p className="mt-1.5 text-xs text-red-600">{quotaError}</p>}
           </div>
         </div>
       </Modal>

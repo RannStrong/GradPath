@@ -154,6 +154,14 @@ export const gradpathApi = {
     return res.data;
   },
 
+  async updateDosenKuota(id: number, kuota: number): Promise<Dosen> {
+    const res = await request<ApiEnvelope<Dosen>>(`/api/dosens/${id}/kuota`, {
+      method: 'PATCH',
+      body: JSON.stringify({ kuota }),
+    });
+    return res.data;
+  },
+
   async listPengajuans(params?: { status?: string; q?: string; page?: number }): Promise<PaginatedData<Pengajuan>> {
     const search = new URLSearchParams();
     if (params?.status) search.set('status', params.status);

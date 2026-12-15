@@ -56,6 +56,15 @@ class PengajuanException extends RuntimeException
         return new self('Kuota dosen sudah penuh.', 409, 'KUOTA_PENUH', $previous);
     }
 
+    public static function kuotaDiBawahTerisi(int $terisi): self
+    {
+        return new self(
+            "Kuota baru tidak boleh lebih kecil dari jumlah terisi saat ini ({$terisi}).",
+            409,
+            'KUOTA_DI_BAWAH_TERISI',
+        );
+    }
+
     public static function kuotaInvariantTerlanggar(?Throwable $previous = null): self
     {
         return new self(

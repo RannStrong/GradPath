@@ -355,6 +355,23 @@ function AppContent() {
     }
   };
 
+  const handleKaprodiUpdateQuota = async (dosenId: number, kuota: number) => {
+    try {
+      await gradpathApi.updateDosenKuota(dosenId, kuota);
+      addToast({ type: 'success', title: 'Kuota diperbarui', message: 'Kuota dosen berhasil diperbarui.' });
+      await reloadKaprodi();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        addToast({ type: 'error', title: 'Gagal mengubah kuota', message: err.message, code: err.code });
+        if (err.status === 409) {
+          await reloadKaprodi();
+        }
+      } else {
+        addToast({ type: 'error', title: 'Gagal mengubah kuota', message: 'Terjadi kesalahan pada jaringan.' });
+      }
+    }
+  };
+
   const handleKaprodiStatusFilterChange = (value: 'semua' | RequestStatus) => {
     setKaprodiStatusFilter(value);
     setKaprodiPage(1);
@@ -427,6 +444,7 @@ function AppContent() {
           onApproveRequest={handleKaprodiApprove}
           onRejectRequest={handleKaprodiReject}
           onCancelApproval={handleKaprodiCancelApproval}
+          onUpdateQuota={handleKaprodiUpdateQuota}
           onInspectRequest={(request) => setInspectRequest(request)}
           onLogout={() => void handleLogout()}
         />

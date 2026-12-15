@@ -19,6 +19,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/dosens', [DosenController::class, 'index']);
     Route::get('/dosens/{dosen}', [DosenController::class, 'show']);
+    Route::patch('/dosens/{dosen}/kuota', [DosenController::class, 'updateKuota']);
 
     Route::get('/pengajuans', [PengajuanController::class, 'index']);
     Route::post('/pengajuans', [PengajuanController::class, 'store']);

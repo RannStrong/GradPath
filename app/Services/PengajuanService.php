@@ -175,6 +175,29 @@ class PengajuanService
     }
 
     /**
+     * Ubah kuota dosen (hanya Kaprodi).
+     *
+     * Urutan kunci: dosen saja. Tidak mengubah terisi.
+     * Jangan panggil method ini dari dalam DB::transaction lain.
+     */
+    public function ubahKuota(int $dosenId, int $kuotaBaru, User $aktor): Dosen
+    {
+        if (! $aktor->isKaprodi()) {
+            throw PengajuanException::tidakBerwenang();
+        }
+
+        // 404 awal (route model binding juga menangani; ini menjaga perilaku service).
+        $ada = Dosen::query()->select('id')->find($dosenId);
+        if ($ada === null) {
+            throw PengajuanException::dosenTidakDitemukan();
+        }
+
+        return $this->jalankanTransaksiDenganRetryDeadlock(
+            fn (): Dosen => $this->prosesUbahKuota($dosenId, $kuotaBaru),
+        );
+    }
+
+    /**
      * @template T
      * @param callable():T $operasi
      * @return T
@@ -374,6 +397,38 @@ class PengajuanService
         ])->save();
 
         return $pengajuan->refresh();
+    }
+
+    private function prosesUbahKuota(int $dosenId, int $kuotaBaru): Dosen
+    {
+        // Kunci dosen (satu-satunya kunci; tidak mengubah terisi).
+        $dosen = Dosen::query()
+            ->whereKey($dosenId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ($kuotaBaru < $dosen->terisi) {
+            throw PengajuanException::kuotaDiBawahTerisi($dosen->terisi);
+        }
+
+        try {
+            $dosen->forceFill(['kuota' => $kuotaBaru])->save();
+        } catch (QueryException $e) {
+            if ($this->adalahCheckKuota($e)) {
+                Log::critical('Kuota invariant terlanggar saat ubah kuota: CHECK terisi <= kuota terpicu.', [
+                    'dosen_id' => $dosen->id,
+                    'kuota_baru' => $kuotaBaru,
+                    'terisi' => $dosen->terisi,
+                    'error' => $e->getMessage(),
+                ]);
+
+                throw PengajuanException::kuotaInvariantTerlanggar($e);
+            }
+
+            throw $e;
+        }
+
+        return $dosen->refresh();
     }
 
     private function prosesTolak(int $pengajuanId, User $aktor, string $alasan): Pengajuan
