@@ -1127,3 +1127,19 @@ Catatan koreksi dokumen (2026-12-15):
 - TASKS.md 4.6: kalimat "Endpoint pengajuan belum ada." dihapus.
 - LAPORAN_UAS.md §1: ditambah placeholder identitas [Nama/NIM/Mata kuliah/Dosen pengampu/Tanggal] (tidak diisi).
 - rg "UiStatesView|2026-05" . => hanya jejak histori di prompt.txt; 2026-05 kosong.
+
+
+---
+Catatan fitur ubah kuota Kaprodi (2026-12-15):
+- Service: PengajuanService::ubahKuota(int $dosenId, int $kuotaBaru, User $aktor) (hanya Kaprodi, 403 jika bukan). Transaksi + retry deadlock existing; lock dosen (lockForUpdate), tolak jika kuotaBaru < terisi dengan 409 KUOTA_DI_BAWAH_TERISI (kode baru), selain itu simpan kuota; terisi tidak diubah. CHECK 3819 dipetakan ke 500 KUOTA_INVARIAN_TERLANGGAR + Log::critical (sama seperti service lain).
+- Endpoint: PATCH /api/dosens/{dosen}/kuota (konsisten ARCHITECTURE.md). FormRequest UpdateDosenKuotaRequest (kuota required|integer|min:1). Controller DosenController::updateKuota tipis, respons DosenResource.
+- Test (tests/Feature/Api/DosenApiTest.php): sukses (5->6), N-06 (terisi 4 turun ke 3 => 409 KUOTA_DI_BAWAH_TERISI dan kuota tidak berubah), turun ke 4 (==terisi) berhasil, bukan Kaprodi 403, nilai tidak valid 422.
+- Uji mutasi: guard `kuotaBaru < terisi` di prosesUbahKuota dihapus sementara -> test N-06 gagal (Expected 409 but received 500, karena CHECK 3819); guard dikembalikan -> test lulus.
+- Klien: api.ts tambah updateDosenKuota (PATCH). KaprodiView tambah tombol "Ubah kuota" per dosen + modal input angka + toast pesan error API apa adanya + reload setelah sukses/409. (Wiring minimal di App.tsx untuk handler/prop; logika setujui/tolak/batalkan tidak diubah.)
+- Hasil: php artisan test => 80 passed (465 assertions). npm run build => lulus.
+
+
+---
+Catatan perubahan klien (2026-12-15, permintaan pemilik proyek):
+- Perubahan: hapus panel "Akun Demo (isi cepat)" dari halaman login (LoginView.tsx) dan merapikan subtitle Kaprodi agar tidak terlihat seperti web demo. Alasan: permintaan pemilik proyek agar tampilan tidak seperti web demo.
+- rg "isi cepat|akun demo|panel demo" pada README/LAPORAN/ARCHITECTURE/TASKS/client README: tidak ada instruksi memakai tombol isi cepat; yang ada hanya tabel/rujukan "Akun demo (seeder)" di README (dipertahankan) dan catatan histori di prompt.txt.

@@ -4,18 +4,6 @@ import { Card } from '../ui/Card';
 import type { AuthUser } from '../../types/gradpath';
 import { ApiError, gradpathApi, setToken } from '../../services/api';
 
-interface DemoCredential {
-  label: string;
-  email: string;
-  password: string;
-}
-
-const DEMO_ACCOUNTS: DemoCredential[] = [
-  { label: 'Mahasiswa', email: 'nadia@gradpath.test', password: 'password' },
-  { label: 'Dosen', email: 'hendra@gradpath.test', password: 'password' },
-  { label: 'Kaprodi', email: 'kaprodi@gradpath.test', password: 'password' },
-];
-
 interface LoginViewProps {
   onLoginSuccess: (user: AuthUser) => void;
 }
@@ -53,12 +41,6 @@ export function LoginView({ onLoginSuccess }: LoginViewProps) {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleFillDemo = (account: DemoCredential) => {
-    setEmail(account.email);
-    setPassword(account.password);
-    setErrorMessage('');
   };
 
   return (
@@ -99,7 +81,7 @@ export function LoginView({ onLoginSuccess }: LoginViewProps) {
                   setEmail(e.target.value);
                   if (errorMessage) setErrorMessage('');
                 }}
-                placeholder="nama@gradpath.test"
+                placeholder="nama@email.com"
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-[8px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] transition-colors"
               />
             </div>
@@ -140,24 +122,6 @@ export function LoginView({ onLoginSuccess }: LoginViewProps) {
               {submitting ? 'Memproses...' : 'Masuk'}
             </button>
           </form>
-
-          <div className="mt-6 pt-5 border-t border-slate-100">
-            <p className="text-[11px] font-medium text-slate-400 text-center mb-2.5">
-              Isi cepat akun demo
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.label}
-                  type="button"
-                  onClick={() => handleFillDemo(acc)}
-                  className="py-1.5 px-2 text-xs font-medium text-slate-600 bg-slate-50 hover:bg-[#EFF6FF] hover:text-[#0F2A5C] border border-slate-200/80 rounded-[6px] transition-colors whitespace-nowrap"
-                >
-                  {acc.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </Card>
       </div>
     </div>
