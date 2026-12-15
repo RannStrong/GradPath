@@ -584,10 +584,9 @@ Skenario minimum:
 ### 9.5 Utang Pengujian yang Harus Ditutup
 
 - 14 pemeriksaan constraint yang saat ini berupa skrip sekali jalan harus
-  dipindahkan ke `tests/Feature` (TASKS 6.5).
-- Skenario E-01 dan E-07 belum ada dan belum lulus.
-- Selama test paralel belum lulus, masalah konkurensi **belum selesai** dan
-  tidak boleh dinyatakan selesai.
+  dipindahkan ke `tests/Feature` (TASKS 6.5). *(Sebagian sudah dipindahkan: `DatabaseConstraintTest`.)*
+- E-01: lulus level service (20/20) dan lewat HTTP Apache (5/5). E-07: lulus level service (20/20) dengan bias urutan start (belum diacak).
+- 6.1c (persetujuan vs pembatalan persetujuan bersamaan) belum diuji. Selama skenario belum-terbukti ini belum lulus, masalah konkurensi **belum boleh dinyatakan selesai sepenuhnya**.
 
 ---
 
@@ -612,15 +611,14 @@ Skenario minimum:
 
 ## 11. Status dan Gerbang
 
-Dokumen ini adalah **standar**, bukan bukti implementasi. Saat dokumen ini
-ditulis:
+Dokumen ini adalah **standar**, bukan bukti implementasi.
 
-- Belum ada service transaksi alokasi.
-- Belum ada endpoint REST.
-- Belum ada test konkurensi paralel.
-- E-01 dan E-07 belum diimplementasikan dan belum diuji.
-- 14 pemeriksaan constraint masih berupa skrip sekali jalan, belum menjadi
-  feature test.
+Status saat ini (ringkas):
+- Service transaksi alokasi, endpoint REST, dan klien sudah ada.
+- E-01: **lulus** level service (20/20) dan lewat HTTP Apache Laragon (5/5).
+- E-07: **lulus** level service (20/20) dengan catatan bias urutan start (belum diacak).
+- 6.1c (persetujuan vs pembatalan persetujuan bersamaan): **belum diuji**.
+- Sebagian pemeriksaan constraint sudah menjadi feature test (`DatabaseConstraintTest`); cakupan 6.2-6.4 belum lengkap.
 
 Gerbang yang wajib dilewati sebelum klaim penyelesaian:
 

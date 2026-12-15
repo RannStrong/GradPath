@@ -1,6 +1,11 @@
 # Laporan UAS — GradPath (Sistem Kuota & Bimbingan Tugas Akhir)
 
 ## 1. Identitas
+- **Nama:** [Isi nama]
+- **NIM:** [Isi NIM]
+- **Mata kuliah:** [Isi mata kuliah]
+- **Dosen pengampu:** [Isi dosen pengampu]
+- **Tanggal:** [Isi tanggal]
 - **Proyek:** GradPath
 - **Tema:** Tema 5 — Sistem Kuota & Bimbingan Tugas Akhir (Final Project Vibe Coding)
 - **Stack:** Laravel 10 (PHP 8.1) + MySQL 8 (InnoDB) + Sanctum, klien React + Vite + TypeScript
@@ -47,7 +52,7 @@ Mekanisme pengaman berlapis:
 ## 7. Pengujian & Bukti
 - **Test otomatis backend:** `php artisan test` — 75 passed (438 assertions) (fitur/service, termasuk E-01/E-07 level service dan constraint DB).
 - **E-01 (service, konkurensi nyata, DB test `gradpath_test`):** 20/20 run lulus (1 sukses, 2 ditolak `KUOTA_PENUH`, `terisi` tetap 5) + kontrol negatif & uji mutasi `whereColumn`.
-- **E-07 (service, setujui vs batalkan bersamaan):** 20/20 run lulus (state akhir konsisten, kuota netral). *Catatan: urutan start proses belum diacak (pada sampel, satu sisi cenderung menang) — bias urutan, bukan bukti aman.*
+- **E-07 (service, dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan — setujui-setujui, setujui-tolak, tolak-setujui, tolak-tolak):** 20/20 run lulus (state akhir konsisten). *Catatan: urutan start proses belum diacak (pada sampel, satu sisi cenderung menang) — bias urutan, bukan bukti aman. Skenario setujui vs batalkan persetujuan adalah 6.1c dan belum diuji.*
 - **E-01 versi HTTP (Apache Laragon, bukan `php artisan serve`):** 5/5 run **LULUS** lewat `scripts/demo-e01-http.ps1` (2 proses paralel `Start-Job`, start_at UTC bersama; selisih kirim 12-47 ms). Hasil tiap run: 1x HTTP 200 + 1x HTTP 409 `KUOTA_PENUH`, kuota akhir 5/5, tepat 1 pengajuan disetujui. Termasuk variasi aktor **dosen-vs-Kaprodi**.
 - **Uji manual browser (3 peran):** alur ajukan/setujui/tolak/batalkan-persetujuan; pesan 409/validasi tampil; reload setelah konflik.
 
@@ -64,9 +69,8 @@ Mekanisme pengaman berlapis:
 - 6.1c (persetujuan vs pembatalan persetujuan bersamaan) belum diuji.
 - Retry deadlock MySQL 1213 ada di kode, tetapi **belum diuji paralel**.
 - E-07 lulus 20/20, namun ada **bias urutan start** (belum diacak) — bukan bukti aman.
-- 6.2-6.4 belum tuntas; 6.5 sebagian tuntas (constraint DB sudah jadi `tests/Feature/DatabaseConstraintTest.php`; skenario 6.1c/6.2-6.4 belum lengkap).
+- 6.5 sebagian: constraint DB sudah jadi `tests/Feature/DatabaseConstraintTest.php`; 6.2-6.4 belum.
 - Pencarian `?q=` Kaprodi di UI belum diimplementasi; filter status sudah.
-- Komponen pratinjau UI (`UiStatesView`) masih ada.
 - E-01 HTTP membuktikan satu skenario inti; pengujian konkurensi lebih luas tetap disarankan.
 
 ## 10. Kesimpulan

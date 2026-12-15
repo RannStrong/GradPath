@@ -45,7 +45,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 - [x] 4.4 Endpoint REST API (baca): daftar dosen beserta sisa kuota, daftar/detail pengajuan (scoped per peran), + DemoSeeder. *GET /api/dosens, GET /api/pengajuans (filter status/q untuk kaprodi), GET /api/pengajuans/{id} lewat policy; API Resource + eager loading + paginasi. Endpoint tulis belum ada.*
 - [x] 4.4b Endpoint REST API (tulis): ajukan bimbingan, setujui/tolak/batalkan. *Controller tipis memanggil PengajuanService; tanpa ubah terisi di controller; 1062 pengajuan aktif ganda -> 409. Ajukan ke dosen penuh diizinkan (E-05), penolakan kuota di persetujuan. Test HTTP lulus (termasuk 201->409 klik ganda, KUOTA_PENUH, SUDAH_DIPUTUSKAN, 422 alasan kosong).*
 - [x] 4.5 Penanganan error yang jelas: kuota penuh (HTTP 409), data tidak valid (422), tidak berwenang (403). *Endpoint baca+tulis selesai; error 401/403/404/409/422 terpetakan di handler (termasuk PengajuanException + 1062 aktif ganda -> 409) dan teruji HTTP; klien belum ada.*
-- [x] 4.6 Autentikasi dan otorisasi per peran. *Sanctum login/logout/me; middleware peran; policy pengajuan sebagai gerbang awal (validasi final tetap di service); handler error JSON + request_id tanpa kebocoran detail DB. Endpoint pengajuan belum ada.*
+- [x] 4.6 Autentikasi dan otorisasi per peran. *Sanctum login/logout/me; middleware peran; policy pengajuan sebagai gerbang awal (validasi final tetap di service); handler error JSON + request_id tanpa kebocoran detail DB.*
 
 ## Tahap 5 — Klien (Hari 4–5)
 

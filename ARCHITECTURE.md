@@ -10,9 +10,7 @@ Sistem kuota & bimbingan tugas akhir (Tema 5, Final Project Vibe Coding).
 | Acuan | `REQUIREMENTS.md`, `TASKS.md`, migrasi, dan model yang ada |
 
 Dokumen ini merancang struktur, kontrak API, alur data, dan strategi penguncian.
-Dokumen ini **tidak** menyatakan bahwa masalah konkurensi sudah selesai.
-Endpoint, transaksi alokasi, klien, dan uji konkurensi belum diimplementasikan
-dan belum diuji.
+Endpoint, transaksi alokasi, dan klien sudah diimplementasikan. E-01 lulus di level service (20/20) dan lewat HTTP Apache (5/5); E-07 lulus di level service (20/20) dengan catatan bias urutan start. Skenario 6.1c (persetujuan vs pembatalan persetujuan bersamaan) belum diuji, sehingga masalah konkurensi **belum boleh dinyatakan selesai sepenuhnya**.
 
 ---
 
@@ -525,14 +523,14 @@ konkurensi sudah selesai.
 - Tiga pengajuan diajukan kepada Dosen A disetujui bersamaan.
 - Target: 1 sukses, 2 gagal 409 `KUOTA_PENUH`, `terisi` tetap 5, pembimbing
   aktif tepat 5, tidak ada data parsial.
-- Status: belum diimplementasikan dan belum diuji.
+- Status: **lulus** level service (20/20) dan lewat HTTP Apache Laragon (5/5, termasuk variasi dosen-vs-Kaprodi). Control negatif + uji mutasi `whereColumn` lulus.
 
 ### E-03 — Dua keputusan berbeda
 
 - Dosen A menyetujui dan Kaprodi menolak pengajuan yang sama hampir bersamaan.
 - Target: satu keputusan final; pihak kedua 409; kuota hanya berubah jika
   keputusan yang menang adalah menyetujui.
-- Status: belum diimplementasikan dan belum diuji.
+- Status: tercakup oleh E-07 (lulus level service 20/20; bias urutan start dicatat).
 
 ### E-07 — Dua penyetuju memutuskan pengajuan yang sama bersamaan (baru)
 
@@ -571,8 +569,7 @@ Jaminan:
 - Tidak ada pembimbing ganda untuk satu pengajuan.
 - Pihak yang kalah menerima pesan 409 yang jelas, bukan 500.
 
-Status: **belum diimplementasikan dan belum diuji.** Skenario ini harus
-ditambahkan ke feature test Tahap 6 bersama E-01.
+Status: **lulus** level service (20/20) untuk kombinasi setujui-setujui, setujui-tolak, tolak-setujui, dan tolak-tolak (state akhir konsisten). **Catatan:** urutan start proses belum diacak (bias urutan start) — bukan bukti aman. Skenario 6.1c (persetujuan vs pembatalan persetujuan bersamaan) **belum diuji**.
 
 ### E-02, E-04, E-05 — Skenario pendukung
 
@@ -648,19 +645,15 @@ Observability:
    `KONFLIK_SEMENTARA` ditetapkan pada `RULES.md`.
 6. **Kesesuaian database**: constraint dan generated column bergantung pada
    MySQL 8; test tidak boleh memakai SQLite.
-7. **Konkurensi belum terbukti**: E-01 dan E-07 baru rancangan. Masalah utama
-   belum selesai sampai feature test lulus.
+7. **Konkurensi belum terbukti sepenuhnya**: E-01 lulus level service (20/20) dan lewat HTTP Apache (5/5); E-07 lulus level service (20/20) dengan bias urutan start. Namun 6.1c (persetujuan vs pembatalan persetujuan bersamaan) belum diuji, sehingga masalah konkurensi belum boleh dinyatakan selesai sepenuhnya.
 
 ---
 
 ## 12. Pernyataan Status
 
-Dokumen ini adalah rancangan. Yang sudah ada di repo baru skema database dan
-constraint-nya. Belum ada endpoint, service transaksi, klien, atau feature test
-konkurensi. Karena itu:
+Dokumen ini adalah rancangan arsitektur yang sudah diimplementasikan untuk cakupan inti (skema/constraint, service transaksi, endpoint API, klien).
 
-- Arsitektur ini **tidak** membuktikan bahwa kuota aman terhadap request
-  bersamaan.
-- E-01 dan E-07 **belum lulus**.
-- Masalah konkurensi **belum selesai** dan tidak boleh dinyatakan selesai
-  sampai pengujian Tahap 6 berhasil.
+- E-01: **lulus** level service (20/20) dan lewat HTTP Apache Laragon (5/5).
+- E-07: **lulus** level service (20/20) dengan catatan bias urutan start (belum diacak).
+- 6.1c (persetujuan vs pembatalan persetujuan bersamaan): **belum diuji**.
+- Masalah konkurensi **belum boleh dinyatakan selesai sepenuhnya** sampai skenario yang belum diuji (terutama 6.1c) dibuktikan.

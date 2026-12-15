@@ -1116,3 +1116,14 @@ Catatan Prompt B (6.5 constraint tests, 2026-12-12):
 - Cakupan: (1) CHECK terisi<=kuota menolak update terisi>kuota (driver error 3819); (2) dua pengajuan aktif untuk mahasiswa sama ditolak (1062); (3) transisi diajukan->ditolak melepas slot sehingga pengajuan aktif baru berhasil; (4) dua pengajuan nonaktif (ditolak+dibatalkan) boleh; (5) dua pembimbing aktif untuk mahasiswa sama ditolak (1062); (6) rollback transaksi mengembalikan pengajuan/pembimbing/terisi.
 - Tidak mengubah migrasi/kode aplikasi.
 - Hasil: php artisan test --filter=DatabaseConstraintTest => 6 passed (26 assertions). Full suite: 75 passed (438 assertions).
+
+
+---
+Catatan koreksi dokumen (2026-12-15):
+- rg awal (ARCHITECTURE.md, RULES.md) untuk "belum lulus|belum diimplementasikan|baru rancangan|belum terbukti" ditampilkan sebelum edit; pernyataan E-01/E-07 yang stale diganti ke status terkini: E-01 lulus service (20/20) + HTTP Apache (5/5), E-07 lulus service (20/20) dengan bias urutan start, 6.1c belum diuji.
+- LAPORAN_UAS.md §7: E-07 dikoreksi menjadi "dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan (setujui-setujui, setujui-tolak, tolak-setujui, tolak-tolak)"; frasa "setujui vs batalkan bersamaan" dan "kuota netral" dihapus; dicatat setujui vs batalkan = 6.1c (belum diuji).
+- LAPORAN_UAS.md §9: baris UiStatesView dihapus; status 6.5 disamakan (6.5 sebagian: constraint DB; 6.2-6.4 belum).
+- README.md: penyebutan 6.2-6.5 disamakan.
+- TASKS.md 4.6: kalimat "Endpoint pengajuan belum ada." dihapus.
+- LAPORAN_UAS.md §1: ditambah placeholder identitas [Nama/NIM/Mata kuliah/Dosen pengampu/Tanggal] (tidak diisi).
+- rg "UiStatesView|2026-05" . => hanya jejak histori di prompt.txt; 2026-05 kosong.
