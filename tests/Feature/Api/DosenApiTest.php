@@ -103,6 +103,43 @@ class DosenApiTest extends TestCase
         ]);
     }
 
+    public function test_ubah_kuota_ditolak_untuk_dosen(): void
+    {
+        $dosenUser = User::factory()->dosen()->create();
+        Dosen::factory()->create(['user_id' => $dosenUser->id, 'kuota' => 5, 'terisi' => 0]);
+        $target = Dosen::factory()->create(['kuota' => 5, 'terisi' => 0]);
+
+        Sanctum::actingAs($dosenUser);
+
+        $response = $this->patchJson("/api/dosens/{$target->id}/kuota", [
+            'kuota' => 6,
+        ]);
+
+        $response->assertStatus(403)
+            ->assertJsonPath('code', 'FORBIDDEN');
+
+        $this->assertDatabaseHas('dosens', [
+            'id' => $target->id,
+            'kuota' => 5,
+            'terisi' => 0,
+        ]);
+    }
+
+    public function test_ubah_kuota_tanpa_token_menghasilkan_401(): void
+    {
+        $dosen = Dosen::factory()->create(['kuota' => 5, 'terisi' => 0]);
+
+        $this->patchJson("/api/dosens/{$dosen->id}/kuota", [
+            'kuota' => 6,
+        ])->assertStatus(401)->assertJsonPath('code', 'UNAUTHENTICATED');
+
+        $this->assertDatabaseHas('dosens', [
+            'id' => $dosen->id,
+            'kuota' => 5,
+            'terisi' => 0,
+        ]);
+    }
+
     public function test_ubah_kuota_dengan_nilai_tidak_valid_menghasilkan_422(): void
     {
         $kaprodi = User::factory()->kaprodi()->create();
