@@ -46,11 +46,11 @@ Mekanisme pengaman berlapis:
 
 ## 6. Implementasi
 - **Backend:** `PengajuanService` (logika domain/transaksi), `PengajuanController` (tipis), `PengajuanResource` (bentuk respons `alasan`), middleware auth/peran, seeder demo.
-- **Klien:** halaman Mahasiswa (pilih dosen, ajukan, lihat status/batalkan), Dosen (setujui/tolak alasan wajib, lihat kuota), Kaprodi (monitor kuota, daftar pengajuan terpaginasi+filter status, setujui/tolak/batalkan-persetujuan dengan alasan wajib). Error 409/422 ditampilkan sebagai toast (code+message) lalu data dimuat ulang.
+- **Klien:** halaman Mahasiswa (pilih dosen, ajukan, lihat status/batalkan), Dosen (setujui/tolak alasan wajib, lihat kuota), Kaprodi (monitor kuota, daftar pengajuan terpaginasi+filter status, setujui/tolak/batalkan-persetujuan dengan alasan wajib, ubah kuota dosen). Error 409/422 ditampilkan sebagai toast (code+message) lalu data dimuat ulang.
 - **Repo hygiene:** tanpa rahasia (`.env` diabaikan), `prompt.txt` sebagai log.
 
 ## 7. Pengujian & Bukti
-- **Test otomatis backend:** `php artisan test` — 75 passed (438 assertions) (fitur/service, termasuk E-01/E-07 level service dan constraint DB).
+- **Test otomatis backend:** `php artisan test` — 82 passed (471 assertions) (fitur/service, termasuk E-01/E-07 level service, constraint DB, dan test ubah kuota Kaprodi).
 - **E-01 (service, konkurensi nyata, DB test `gradpath_test`):** 20/20 run lulus (1 sukses, 2 ditolak `KUOTA_PENUH`, `terisi` tetap 5) + kontrol negatif & uji mutasi `whereColumn`.
 - **E-07 (service, dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan — setujui-setujui, setujui-tolak, tolak-setujui, tolak-tolak):** 20/20 run lulus (state akhir konsisten). *Catatan: urutan start proses belum diacak (pada sampel, satu sisi cenderung menang) — bias urutan, bukan bukti aman. Skenario setujui vs batalkan persetujuan adalah 6.1c dan belum diuji.*
 - **E-01 versi HTTP (Apache Laragon, bukan `php artisan serve`):** 5/5 run **LULUS** lewat `scripts/demo-e01-http.ps1` (2 proses paralel `Start-Job`, start_at UTC bersama; selisih kirim 12-47 ms). Hasil tiap run: 1x HTTP 200 + 1x HTTP 409 `KUOTA_PENUH`, kuota akhir 5/5, tepat 1 pengajuan disetujui. Termasuk variasi aktor **dosen-vs-Kaprodi**.
@@ -67,6 +67,7 @@ Mekanisme pengaman berlapis:
 
 ## 9. Keterbatasan & Pekerjaan Lanjutan
 - 6.1c (persetujuan vs pembatalan persetujuan bersamaan) belum diuji.
+- Konkurensi fitur ubah kuota Kaprodi **belum diuji** (service/endpoint/UI sudah ada dan diuji fungsional, bukan diuji paralel).
 - Retry deadlock MySQL 1213 ada di kode, tetapi **belum diuji paralel**.
 - E-07 lulus 20/20, namun ada **bias urutan start** (belum diacak) — bukan bukti aman.
 - 6.5 sebagian: constraint DB sudah jadi `tests/Feature/DatabaseConstraintTest.php`; 6.2-6.4 belum.
