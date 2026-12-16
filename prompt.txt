@@ -1208,3 +1208,5 @@ Catatan implementasi client ubah kuota Kaprodi (2026-12-16, permintaan user):
 - - -  
  - - -  
  
+---
+Catatan (2026-12-17): README.md ditambah catatan DemoSeeder hanya jalan di DB bernama gradpath (pengaman agar tidak menimpa gradpath_test). .env harus DB_DATABASE=gradpath untuk seeding; gradpath_test harus ada untuk php artisan test. .env.example sudah DB_DATABASE=gradpath (tidak diubah).

@@ -43,7 +43,11 @@ CREATE DATABASE gradpath CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE DATABASE gradpath_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Sesuaikan `DB_*` di `.env`, lalu:
+Sesuaikan `DB_*` di `.env` (`DB_DATABASE=gradpath`).
+
+> **Catatan:** `DemoSeeder` hanya berjalan di database bernama `gradpath` (pengaman agar data demo tidak menimpa database lain, termasuk `gradpath_test` yang dipakai uji konkurensi). Karena itu `.env` harus memakai `DB_DATABASE=gradpath` untuk seeding. Database `gradpath_test` juga harus dibuat untuk menjalankan `php artisan test`.
+
+Lalu:
 
 ```bash
 php artisan migrate --seed
