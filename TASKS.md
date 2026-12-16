@@ -46,6 +46,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 - [x] 4.4b Endpoint REST API (tulis): ajukan bimbingan, setujui/tolak/batalkan. *Controller tipis memanggil PengajuanService; tanpa ubah terisi di controller; 1062 pengajuan aktif ganda -> 409. Ajukan ke dosen penuh diizinkan (E-05), penolakan kuota di persetujuan. Test HTTP lulus (termasuk 201->409 klik ganda, KUOTA_PENUH, SUDAH_DIPUTUSKAN, 422 alasan kosong).*
 - [x] 4.5 Penanganan error yang jelas: kuota penuh (HTTP 409), data tidak valid (422), tidak berwenang (403). *Endpoint baca+tulis selesai; error 401/403/404/409/422 terpetakan di handler (termasuk PengajuanException + 1062 aktif ganda -> 409) dan teruji HTTP; klien belum ada.*
 - [x] 4.6 Autentikasi dan otorisasi per peran. *Sanctum login/logout/me; middleware peran; policy pengajuan sebagai gerbang awal (validasi final tetap di service); handler error JSON + request_id tanpa kebocoran detail DB.*
+- [x] 4.7 Ubah kuota dosen oleh Kaprodi (N-06 / aturan bisnis 6). *Service `PengajuanService::ubahKuota` (Kaprodi-only, transaksi+retry deadlock, lock dosen, tolak kuota < terisi 409 `KUOTA_DI_BAWAH_TERISI`, CHECK 3819 -> 500 `KUOTA_INVARIAN_TERLANGGAR`), endpoint `PATCH /api/dosens/{dosen}/kuota` + FormRequest + `DosenResource`, UI Kaprodi (tombol+modal+toast+reload). Test fungsional level HTTP/service lulus; uji mutasi guard lulus. **Konkurensi ubah kuota belum diuji.** Test terbaru: 82 passed (471 assertions).*
 
 ## Tahap 5 — Klien (Hari 4–5)
 
