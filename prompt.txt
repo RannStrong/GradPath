@@ -1,4 +1,4 @@
-============================================================
+﻿============================================================
 PROMPT LOG - GradPath
 Sistem Kuota & Bimbingan Tugas Akhir (Tema 5, Final Project Vibe Coding)
 Laporan UAS
@@ -1121,11 +1121,11 @@ Catatan Prompt B (6.5 constraint tests, 2026-12-12):
 ---
 Catatan koreksi dokumen (2026-12-15):
 - rg awal (ARCHITECTURE.md, RULES.md) untuk "belum lulus|belum diimplementasikan|baru rancangan|belum terbukti" ditampilkan sebelum edit; pernyataan E-01/E-07 yang stale diganti ke status terkini: E-01 lulus service (20/20) + HTTP Apache (5/5), E-07 lulus service (20/20) dengan bias urutan start, 6.1c belum diuji.
-- LAPORAN_UAS.md §7: E-07 dikoreksi menjadi "dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan (setujui-setujui, setujui-tolak, tolak-setujui, tolak-tolak)"; frasa "setujui vs batalkan bersamaan" dan "kuota netral" dihapus; dicatat setujui vs batalkan = 6.1c (belum diuji).
-- LAPORAN_UAS.md §9: baris UiStatesView dihapus; status 6.5 disamakan (6.5 sebagian: constraint DB; 6.2-6.4 belum).
+- LAPORAN_UAS.md Â§7: E-07 dikoreksi menjadi "dosen dan Kaprodi memutuskan pengajuan yang sama bersamaan (setujui-setujui, setujui-tolak, tolak-setujui, tolak-tolak)"; frasa "setujui vs batalkan bersamaan" dan "kuota netral" dihapus; dicatat setujui vs batalkan = 6.1c (belum diuji).
+- LAPORAN_UAS.md Â§9: baris UiStatesView dihapus; status 6.5 disamakan (6.5 sebagian: constraint DB; 6.2-6.4 belum).
 - README.md: penyebutan 6.2-6.5 disamakan.
 - TASKS.md 4.6: kalimat "Endpoint pengajuan belum ada." dihapus.
-- LAPORAN_UAS.md §1: ditambah placeholder identitas [Nama/NIM/Mata kuliah/Dosen pengampu/Tanggal] (tidak diisi).
+- LAPORAN_UAS.md Â§1: ditambah placeholder identitas [Nama/NIM/Mata kuliah/Dosen pengampu/Tanggal] (tidak diisi).
 - rg "UiStatesView|2026-05" . => hanya jejak histori di prompt.txt; 2026-05 kosong.
 
 
@@ -1143,3 +1143,65 @@ Catatan fitur ubah kuota Kaprodi (2026-12-15):
 Catatan perubahan klien (2026-12-15, permintaan pemilik proyek):
 - Perubahan: hapus panel "Akun Demo (isi cepat)" dari halaman login (LoginView.tsx) dan merapikan subtitle Kaprodi agar tidak terlihat seperti web demo. Alasan: permintaan pemilik proyek agar tampilan tidak seperti web demo.
 - rg "isi cepat|akun demo|panel demo" pada README/LAPORAN/ARCHITECTURE/TASKS/client README: tidak ada instruksi memakai tombol isi cepat; yang ada hanya tabel/rujukan "Akun demo (seeder)" di README (dipertahankan) dan catatan histori di prompt.txt.
+
+
+---
+Catatan verifikasi/penambahan test ubah kuota (2026-12-15):
+- Verifikasi backend (tanpa menyentuh client/): service PengajuanService::ubahKuota sudah sesuai (Kaprodi-only, transaksi+retry deadlock, lockForUpdate dosen, tolak kuotaBaru<terisi => 409 KUOTA_DI_BAWAH_TERISI, simpan kuota saja tanpa ubah terisi, CHECK 3819 => 500 KUOTA_INVARIAN_TERLANGGAR + Log::critical). Endpoint PATCH /api/dosens/{dosen}/kuota + FormRequest (kuota integer min 1) + controller tipis + DosenResource sudah sesuai ARCHITECTURE.md.
+- Test ditambah (DosenApiTest): 403 untuk dosen (selain mahasiswa) dan 401 tanpa token. Total cakupan sekarang: sukses 5->6, N-06 turun di bawah terisi 409, turun ke =terisi berhasil, dosen 403, mahasiswa 403, tanpa token 401, nilai tidak valid 422.
+- Uji mutasi: guard kuota<terisi dihapus sementara => test N-06 gagal (Expected 409 but received 500). Guard dikembalikan => lulus.
+- Konkurensi untuk ubah kuota: BELUM DIUJI (tidak ada uji konkurensi baru); jangan dinyatakan terbukti.
+- php artisan test => 82 passed (471 assertions).
+
+
+---
+Catatan verifikasi fitur klien ubah kuota (2026-12-15):
+- php artisan route:list --path=api => endpoint yang dipakai: PATCH api/dosens/{dosen}/kuota (DosenController@updateKuota).
+- Fitur di klien sudah ada (client/src/services/api.ts method updateDosenKuota; KaprodiView tombol "Ubah kuota" per dosen + modal satu kolom angka berisi kuota saat ini, submit disabled saat in-flight, toast error API apa adanya via App.tsx, reload kuota+pengajuan setelah sukses/409).
+- Permintaan kali ini: hanya KaprodiView + api.ts; tidak mengubah Mahasiswa/Dosen/backend.
+- npm run build => lulus (1674 modules transformed; built in 1.60s).
+---
+
+Catatan implementasi/verifikasi ubah kuota Kaprodi (2026-12-16, permintaan user):
+- Backend+test saja; client/ tidak disentuh.
+- Verifikasi kode existing: PengajuanService::ubahKuota(int $dosenId, int $kuotaBaru, User $aktor) sudah sesuai spek (hanya Kaprodi -> 403 FORBIDDEN; 404 dosen tidak ada; transaksi DB::transaction + retry deadlock helper existing; lockForUpdate baris dosen; tolak kuotaBaru < terisi => 409 KUOTA_DI_BAWAH_TERISI; simpan kuota baru, terisi tidak diubah; QueryException 3819 => 500 KUOTA_INVARIAN_TERLANGGAR + Log::critical). Tidak ubah logika setujui/tolak/batalkan.
+- Endpoint sudah sesuai ARCHITECTURE.md: PATCH /api/dosens/{dosen}/kuota (routes/api.php) -> DosenController::updateKuota tipis; UpdateDosenKuotaRequest authorize Kaprodi + rules kuota required|integer|min:1; respons DosenResource + meta.request_id.
+- Test fungsional existing (tests/Feature/Api/DosenApiTest.php) mencakup: sukses 5->6, N-06 terisi 4 turun ke 3 ditolak 409 KUOTA_DI_BAWAH_TERISI (kuota tidak berubah), turun ke 4 (==terisi) berhasil, dosen 403, mahasiswa 403, tanpa token 401, nilai tidak valid 422.
+- Uji mutasi (bukti): hapus sementara guard `if ($kuotaBaru < $dosen->terisi) throw PengajuanException::kuotaDiBawahTerisi($dosen->terisi);` di prosesUbahKuota -> `php artisan test --filter=DosenApiTest` gagal 1 test: n06 expected 409 got 500 (CHECK 3819 jadi jaring pengaman). Guard dikembalikan -> DosenApiTest PASS 7 passed (33 assertions).
+- Konkurensi ubah kuota: BELUM DIUJI (tidak ada uji konkurensi baru); tidak dinyatakan terbukti.
+- Full suite: `php artisan test` => 82 passed (471 assertions).
+
+---
+
+
+
+---
+Catatan implementasi client ubah kuota Kaprodi (2026-12-16, permintaan user):
+- Fitur ditambahkan di KaprodiView.tsx dan client/src/services/api.ts sesuai endpoint PATCH /api/dosens/{dosen}/kuota.
+- Tombol  Ubah kuota per baris di tabel Kuota Dosen membuka modal dengan satu kolom angka (nilai awal kuota saat ini).
+- Validasi input: minimal 1, harus bilangan bulat.
+- - -  
+ C a t a t a n   i m p l e m e n t a s i   c l i e n t   u b a h   k u o t a   K a p r o d i   ( 2 0 2 6 - 1 2 - 1 6 ,   p e r m i n t a a n   u s e r ) :  
+ -   F i t u r   d i t a m b a h k a n   d i   K a p r o d i V i e w . t s x   d a n   c l i e n t / s r c / s e r v i c e s / a p i . t s   s e s u a i   e n d p o i n t   P A T C H   / a p i / d o s e n s / { d o s e n } / k u o t a .  
+ -   T o m b o l   " U b a h   k u o t a "   p e r   b a r i s   d i   t a b e l   K u o t a   D o s e n   m e m b u k a   m o d a l   d e n g a n   s a t u   k o l o m   a n g k a   ( n i l a i   a w a l   k u o t a   s a a t   i n i ) .  
+ -   V a l i d a s i   i n p u t :   m i n i m a l   1 ,   h a r u s   b i l a n g a n   b u l a t .  
+ -   K i r i m   k e   e n d p o i n t   v i a   o n U p d a t e Q u o t a   - >   h a n d l e K a p r o d i U p d a t e Q u o t a   - >   g r a d p a t h A p i . u p d a t e D o s e n K u o t a ( d o s e n I d ,   k u o t a ) .  
+ -   T a m p i l k a n   p e s a n   e r r o r   A P I   s e b a g a i   t o a s t :   c o d e   d a n   m e s s a g e   ( t e r m a s u k   4 0 9   K U O T A _ D I _ B A W A H _ T E R I S I   d a n   4 2 2   V A L I D A T I O N _ E R R O R ) .  
+ -   M u a t   u l a n g   t a b e l   k u o t a   d a n   p e n g a j u a n   s e t e l a h   s u k s e s   a t a u   4 0 9   ( r e l o a d K a p r o d i ) .  
+ -   N o n a k t i f k a n   t o m b o l   K i r i m   s e l a m a   p e r m i n t a a n   b e r j a l a n   ( s u b m i t t i n g   s t a t e ) .  
+ -   n p m   r u n   b u i l d   l u l u s   ( 1 6 7 4   m o d u l e s   t r a n s f o r m e d ,   b u i l t   i n   ~ 1 . 5 s ) .  
+ -   B a c k e n d   t i d a k   d i u b a h ;   t e s t   f u n g s i o n a l   t e t a p   l u l u s   ( 8 2   p a s s e d ,   4 7 1   a s s e r t i o n s ) .  
+ -   K o n k u r e n s i   u b a h   k u o t a :   B E L U M   D I U J I   ( t i d a k   a d a   u j i   k o n k u r e n s i   b a r u ) ;   t i d a k   d i n y a t a k a n   t e r b u k t i .  
+ - - -  
+ C a t a t a n   i m p l e m e n t a s i   c l i e n t   u b a h   k u o t a   K a p r o d i   ( 2 0 2 6 - 1 2 - 1 6 ,   p e r m i n t a a n   u s e r ) :  
+ -   F i t u r   d i t a m b a h k a n   d i   K a p r o d i V i e w . t s x   d a n   c l i e n t / s r c / s e r v i c e s / a p i . t s   s e s u a i   e n d p o i n t   P A T C H   / a p i / d o s e n s / { d o s e n } / k u o t a .  
+ -   T o m b o l   " U b a h   k u o t a "   p e r   b a r i s   d i   t a b e l   K u o t a   D o s e n   m e m b u k a   m o d a l   d e n g a n   s a t u   k o l o m   a n g k a   ( n i l a i   a w a l   k u o t a   s a a t   i n i ) .  
+ -   V a l i d a s i   i n p u t :   m i n i m a l   1 ,   h a r u s   b i l a n g a n   b u l a t .  
+ -   K i r i m   k e   e n d p o i n t   v i a   o n U p d a t e Q u o t a   - >   h a n d l e K a p r o d i U p d a t e Q u o t a   - >   g r a d p a t h A p i . u p d a t e D o s e n K u o t a ( d o s e n I d ,   k u o t a ) .  
+ -   T a m p i l k a n   p e s a n   e r r o r   A P I   s e b a g a i   t o a s t :   c o d e   d a n   m e s s a g e   ( t e r m a s u k   4 0 9   K U O T A _ D I _ B A W A H _ T E R I S I   d a n   4 2 2   V A L I D A T I O N _ E R R O R ) .  
+ -   M u a t   u l a n g   t a b e l   k u o t a   d a n   p e n g a j u a n   s e t e l a h   s u k s e s   a t a u   4 0 9   ( r e l o a d K a p r o d i ) .  
+ -   N o n a k t i f k a n   t o m b o l   K i r i m   s e l a m a   p e r m i n t a a n   b e r j a l a n   ( s u b m i t t i n g   s t a t e ) .  
+ -   n p m   r u n   b u i l d   l u l u s   ( 1 6 7 4   m o d u l e s   t r a n s f o r m e d ,   b u i l t   i n   ~ 1 . 5 s ) .  
+ -   B a c k e n d   t i d a k   d i u b a h ;   t e s t   f u n g s i o n a l   t e t a p   l u l u s   ( 8 2   p a s s e d ,   4 7 1   a s s e r t i o n s ) .  
+ -   K o n k u r e n s i   u b a h   k u o t a :   B E L U M   D I U J I   ( t i d a k   a d a   u j i   k o n k u r e n s i   b a r u ) ;   t i d a k   d i n y a t a k a n   t e r b u k t i .  
+ 
