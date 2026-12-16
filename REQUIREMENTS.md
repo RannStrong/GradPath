@@ -72,7 +72,7 @@ Aturan tambahan:
 |---|---|---|
 | F-01 | Autentikasi dan otorisasi per peran | Login, logout, pembatasan akses berbasis peran mahasiswa/dosen/kaprodi. |
 | F-02 | Direktori dosen | Daftar dosen beserta kuota, terisi, dan sisa kuota. |
-| F-03 | Pengajuan bimbingan | Mahasiswa mengisi judul, deskripsi, dokumen proposal (opsional), dan memilih dosen. |
+| F-03 | Pengajuan bimbingan | Mahasiswa mengisi judul dan deskripsi, lalu memilih dosen. Judul dan deskripsi wajib diisi. Unggah dokumen proposal di luar cakupan versi ini. |
 | F-04 | Keputusan pengajuan | Dosen tujuan atau Kaprodi menyetujui/menolak; penolakan wajib beralasan. |
 | F-05 | Pembatalan pengajuan | Mahasiswa membatalkan pengajuan yang belum diputuskan; Kaprodi membatalkan pengajuan yang sudah disetujui. |
 | F-06 | Monitoring bimbingan | Daftar pembimbing aktif dan sisa kuota per dosen. |
@@ -82,8 +82,8 @@ Aturan tambahan:
 
 Catatan fitur:
 
-- Judul dan deskripsi wajib diisi. Dokumen proposal bersifat opsional pada
-  versi awal.
+- Judul dan deskripsi wajib diisi. Unggah dokumen proposal di luar cakupan
+  versi ini.
 - Daftar dosen menampilkan sisa kuota sebagai informasi, bukan sebagai dasar
   validasi final.
 - Fitur notifikasi, email, dan riwayat audit lengkap belum termasuk versi ini.
@@ -248,7 +248,7 @@ Kondisi awal: Dosen A memiliki kuota 5 dan terisi 2.
 Langkah:
 
 1. Mahasiswa M1 memilih Dosen A.
-2. M1 mengisi judul, deskripsi, dan dokumen proposal (opsional).
+2. M1 mengisi judul dan deskripsi (unggah dokumen di luar cakupan versi ini).
 3. Sistem memvalidasi data dan memastikan M1 belum punya pengajuan aktif.
 4. Pengajuan tersimpan dengan status diajukan.
 
@@ -490,22 +490,41 @@ Sudah ada:
 
 - Skema database dan model untuk pengguna, dosen, pengajuan, dan pembimbing.
 - Constraint kuota, unique pengajuan aktif, dan unique pembimbing aktif.
-- Verifikasi manual constraint: penolakan duplikat dan pelanggaran kuota
-  bekerja pada level database.
+- Verifikasi constraint otomatis (feature test) dan verifikasi manual: penolakan
+  duplikat dan pelanggaran kuota bekerja pada level database.
+- Endpoint REST API dan autentikasi berbasis token (Sanctum).
+- Transaksi persetujuan memakai conditional update dan penguncian baris.
+- Endpoint pembatalan (mahasiswa dan Kaprodi) serta endpoint perubahan kuota
+  oleh Kaprodi (`PATCH /api/dosens/{dosen}/kuota`).
+- Klien React/Vite untuk Mahasiswa, Dosen, dan Kaprodi.
+- Feature test otomatis untuk skenario fungsional, constraint, dan konkurensi
+  yang sudah dikerjakan (E-01, E-07), termasuk uji mutasi. Test terbaru:
+  `php artisan test` 82 passed (471 assertions).
+- Ubah kuota Kaprodi sudah tersedia di service/endpoint/UI, dengan test fungsional
+  lulus dan uji mutasi guard.
 
-Belum ada:
+Belum ada / di luar cakupan versi ini:
 
-- Endpoint REST API dan autentikasi berbasis token.
-- Transaksi persetujuan yang memakai conditional update atau penguncian baris.
-- Endpoint pembatalan dan perubahan kuota.
-- Klien pengguna.
-- Feature test otomatis untuk skenario konkurensi dan rollback.
+- Pendaftaran akun dan manajemen pengguna; akun berasal dari seeder.
+- Unggah dokumen proposal.
+- Riwayat perubahan kuota dan audit lengkap.
+- Uji konkurensi untuk perubahan kuota oleh Kaprodi, 6.1c, retry deadlock
+  paralel, dan sebagian skenario 6.2-6.4.
 
-Gerbang yang belum terlewati:
+Gerbang/bukti terkini:
 
-- E-01 harus lulus dengan tepat 1 sukses dan 2 penolakan HTTP 409.
-- E-04 harus membuktikan rollback penuh.
-- AC-10 harus tersedia sebagai feature test yang dapat dijalankan ulang.
+- E-01 lulus level service (20/20) dan HTTP Apache (5/5): 1 sukses, 2 penolakan
+  409 `KUOTA_PENUH`, `terisi` tetap 5.
+- E-07 lulus level service (20/20) dengan catatan bias urutan start.
+- Rollback dibuktikan feature test (termasuk `DatabaseConstraintTest`).
+- Perubahan kuota oleh Kaprodi sudah tersedia di service/endpoint/UI, dengan
+  test fungsional lulus dan uji mutasi guard. **Konkurensi ubah kuota belum diuji**
+  (tidak ada uji konkurensi baru; tidak dinyatakan terbukti).
+- Test fungsional level HTTP/service mencakup: sukses 5->6, N-06 (terisi 4 turun
+  ke 3 => 409 KUOTA_DI_BAWAH_TERISI dan kuota tidak berubah), turun ke 4
+  (==terisi) berhasil, dosen 403, mahasiswa 403, tanpa token 401, nilai tidak
+  valid 422.
 
-Sampai ketiga hal di atas lulus, masalah konkurensi **belum selesai** dan tidak
-boleh dinyatakan selesai dalam laporan, presentasi, atau dokumentasi lain.
+Masalah konkurensi **belum boleh dinyatakan selesai sepenuhnya** karena sisa
+batasan di atas masih terbuka; sebutkan apa adanya dalam laporan, presentasi,
+dan dokumentasi lain.
