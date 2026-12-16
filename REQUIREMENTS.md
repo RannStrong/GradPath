@@ -52,7 +52,7 @@ dosen secara adil, dengan jaminan bahwa:
 | Menolak pengajuan | Tidak | Ya, hanya pengajuan yang ditujukan kepadanya | Ya, pengajuan mana pun |
 | Membatalkan pengajuan berstatus diajukan | Ya, milik sendiri | Tidak | Tidak |
 | Membatalkan pengajuan berstatus disetujui | Tidak | Tidak | Ya |
-| Mengubah kuota dosen | Tidak | Tidak | Ya |
+
 | Melihat mahasiswa bimbingan | Ya, milik sendiri | Ya, bimbingannya | Ya, semua |
 
 Aturan tambahan:
@@ -99,7 +99,7 @@ Catatan fitur:
 | BR-03 | Nilai `terisi` adalah jumlah pembimbing aktif yang disetujui, bukan jumlah pengajuan yang masuk. |
 | BR-04 | Pengajuan yang masih berstatus diajukan **tidak** mengurangi kuota. Kuota hanya berkurang saat pengajuan disetujui. |
 | BR-05 | Seorang mahasiswa hanya boleh memiliki satu pengajuan aktif. Status aktif adalah diajukan dan disetujui. Aturan ini dijaga oleh constraint unik database. |
-| BR-06 | Seorang mahasiswa hanya boleh memiliki satu pembimbing aktif. Aturan ini dijaga oleh constraint unik database. |
+
 | BR-07 | Persetujuan hanya boleh terjadi jika `terisi` masih lebih kecil dari `kuota`. Jika kuota sudah penuh, server wajib menolak dengan HTTP 409. |
 | BR-08 | Persetujuan dijalankan dalam satu transaksi: kunci/conditional update baris dosen, tambah `terisi`, ubah status pengajuan, dan buat data pembimbing. Jika salah satu langkah gagal, seluruh transaksi dibatalkan. |
 | BR-09 | `terisi` bertambah tepat satu kali untuk setiap pengajuan yang disetujui. `terisi` berkurang tepat satu kali jika pengajuan yang sudah disetujui dibatalkan oleh Kaprodi. |
@@ -304,7 +304,7 @@ Langkah:
 
 Hasil: Slot Dosen A kembali tersedia. M1 boleh mengajukan lagi.
 
-### N-06 — Kaprodi mengubah kuota
+### N-07 — Kaprodi mengubah kuota (diluar cakupan versi ini)
 
 Kondisi awal: Dosen A kuota 5, terisi 4.
 
@@ -507,6 +507,7 @@ Belum ada / di luar cakupan versi ini:
 
 - Pendaftaran akun dan manajemen pengguna; akun berasal dari seeder.
 - Unggah dokumen proposal.
+- Mengubah kuota dosen (diluar cakupan versi ini - sudah dipindahkan ke lapisan service/endpoint terpisah, namun bukan fitur inti skema).
 - Riwayat perubahan kuota dan audit lengkap.
 - Uji konkurensi untuk perubahan kuota oleh Kaprodi, 6.1c, retry deadlock
   paralel, dan sebagian skenario 6.2-6.4.
@@ -520,7 +521,7 @@ Gerbang/bukti terkini:
 - Perubahan kuota oleh Kaprodi sudah tersedia di service/endpoint/UI, dengan
   test fungsional lulus dan uji mutasi guard. **Konkurensi ubah kuota belum diuji**
   (tidak ada uji konkurensi baru; tidak dinyatakan terbukti).
-- Test fungsional level HTTP/service mencakup: sukses 5->6, N-06 (terisi 4 turun
+- Test fungsional level HTTP/service mencakup: sukses 5->6, N-07 (terisi 4 turun
   ke 3 => 409 KUOTA_DI_BAWAH_TERISI dan kuota tidak berubah), turun ke 4
   (==terisi) berhasil, dosen 403, mahasiswa 403, tanpa token 401, nilai tidak
   valid 422.

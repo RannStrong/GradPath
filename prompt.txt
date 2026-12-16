@@ -1205,3 +1205,5 @@ Catatan implementasi client ubah kuota Kaprodi (2026-12-16, permintaan user):
  -   B a c k e n d   t i d a k   d i u b a h ;   t e s t   f u n g s i o n a l   t e t a p   l u l u s   ( 8 2   p a s s e d ,   4 7 1   a s s e r t i o n s ) .  
  -   K o n k u r e n s i   u b a h   k u o t a :   B E L U M   D I U J I   ( t i d a k   a d a   u j i   k o n k u r e n s i   b a r u ) ;   t i d a k   d i n y a t a k a n   t e r b u k t i .  
  
+- - -  
+ 
