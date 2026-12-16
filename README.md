@@ -101,7 +101,7 @@ yang diuji adalah fitur khas MySQL: `CHECK`, generated column, dan `UNIQUE`.
 php artisan test
 ```
 
-Catatan: suite backend mencakup test fitur/service termasuk E-01/E-07 level service dan test constraint DB (`DatabaseConstraintTest`). Skenario 6.1c/6.2-6.4 belum lengkap.
+Catatan: `php artisan test` **82 passed (471 assertions)**. Suite backend mencakup test fitur/service termasuk E-01/E-07 level service, test constraint DB (`DatabaseConstraintTest`), dan test ubah kuota Kaprodi (`DosenApiTest`). Skenario 6.1c/6.2-6.4 belum lengkap; konkurensi ubah kuota belum diuji.
 
 ## Demo E-01 (konkurensi, bukti HTTP)
 
